@@ -601,6 +601,31 @@ THE CRATE'S DESIGN RULES (binding on every change)
     multiples of the thickness; axes pass PreferSharpness for Automatic,
     series pass their own mode on. FontTextMeasurer (the same FontRegistry as
     the drawing) is what the WebGPU context measures with.
+  - TEXT ON THE SCREEN AND IN PNG FILES is the Animation crate's COVERAGE TEXT
+    by default (WebGpuRenderContext::set_text_rendering; PlotLayer, PlotCanvas
+    and PngExporter carry the one setting). The context hands every text over
+    with CoverageBackground::Auto and never a colour of its own (on a
+    transparent canvas the browser blends the layer over the page itself; a
+    page colour would correct the text twice). The renderer decides: the
+    topmost earlier solid fill at least 90 % opaque that HOLDS the text
+    (crossing draws - outlines, gridlines, series lines - passed over); with
+    something under the text but no such fill, the tint; with nothing under
+    it, the renderer's TEXT BACKDROP.
+    So: both of PlotLayer's renderers are given
+    TextBackdrop::of_canvas_frame(frame) every frame; the PNG exporter gives
+    its renderer TextBackdrop::Color(background) for an opaque export
+    background (its texture is cleared outside the renderer) and
+    TextBackdrop::Page for a see-through one; the plot layer fills the
+    model's background into its scene. TextRendering::Outlines is the earlier
+    path, kept exactly (one filled outline per text). The host sees only the
+    scene: VectorScene::coverage_runs() (each run's transform, glyphs and
+    REQUESTED background), and the test-only
+    rendering/webgpu_text_background.rs mirrors Auto's search over the draws
+    the context made (which texts lie on a box or background of the plot's
+    own, which take the tint or the backdrop); the renderer's own counts (coverage glyphs, fallbacks,
+    rasterised glyphs, uploads) exist only in a browser - the sample's
+    self-test group "text" reads them, and the page-level check there reads
+    the composited page.
   - THE CLIPPING RULE FOR NEW SERIES AND ANNOTATIONS: the WebGPU context strokes,
     dashes and fills on the CPU, so geometry far outside the view costs work in
     proportion to its whole length. model.render draws everything through a

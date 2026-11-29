@@ -10,6 +10,7 @@ use crate::pages::interaction::InteractionPage;
 use crate::pages::animation::AnimationPage;
 use crate::pages::live::LivePage;
 use crate::pages::station::StationPage;
+use crate::pages::text_rendering::TextRenderingPage;
 use crate::selftest::SelfTest;
 use crate::shell::{Gallery, GallerySlug, Home};
 
@@ -34,6 +35,8 @@ pub enum Route {
         LivePage {},
         #[route("/animation")]
         AnimationPage {},
+        #[route("/text")]
+        TextRenderingPage {},
         #[route("/self-test")]
         SelfTest {},
 }

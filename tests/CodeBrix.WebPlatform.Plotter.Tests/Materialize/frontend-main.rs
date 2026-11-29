@@ -24,7 +24,7 @@ use codebrix_plotter::axes::{
 use codebrix_plotter::browser::{export_png, export_svg, offer_download, offer_text_download, PlotCanvas, PlotCanvasProps, PlotCanvasSettings, PlotLayer};
 use codebrix_plotter::legends::Legend;
 use codebrix_plotter::rendering::clipping::{dash_period, inflated_clip, ClipBuffers};
-use codebrix_plotter::rendering::{draw_math_text, measure_math_text, PngExporter, RecordingRenderContext, RenderContext, SvgExporter, SvgRenderContext, SvgTextMode, XkcdRenderingDecorator, XkcdRenderingOptions};
+use codebrix_plotter::rendering::{draw_math_text, measure_math_text, CoverageBackground, PngExporter, RecordingRenderContext, RenderContext, SvgExporter, SvgRenderContext, SvgTextMode, TextRendering, WebGpuRenderContext, XkcdRenderingDecorator, XkcdRenderingOptions};
 use codebrix_plotter::series::tracking::{defined_extent, nearest_by_x, nearest_point_by_x, point_extent_and_monotonic, DefinedExtent, PointExtent};
 use codebrix_plotter::series::{
     AreaSeries, BarSeries, BoxPlotItem, BoxPlotSeries, CandleStickSeries, ContourSeries, ErrorBarItem, ErrorBarSeries, ExtrapolationLineSeries, FunctionSeries, HeatMapSeries, HighLowItem,
@@ -157,6 +157,13 @@ fn other_families(model: &mut PlotModel) {
     let _ = svg.export_to_string(model);
     let _svg_context: Option<(SvgRenderContext, SvgTextMode)> = None;
     let _png = PngExporter::new(320.0, 200.0);
+    // Text: coverage text by default, outlines on request.
+    let _outlined = PngExporter { text_rendering: TextRendering::Outlines, ..PngExporter::new(320.0, 200.0) };
+    let _backdrop = PngExporter::text_backdrop_for(codebrix_plotter::PlotterColors::WHITE);
+    let _context_text = |webgpu: &mut WebGpuRenderContext| {
+        webgpu.set_text_rendering(TextRendering::Coverage(CoverageBackground::FromTint));
+        (webgpu.text_rendering(), webgpu.stats().coverage_texts)
+    };
     let mut rc = RecordingRenderContext::new();
     let _ = measure_math_text(&mut rc, "x^{2}", None, 12.0, 400.0);
     let _math = draw_math_text;
@@ -175,7 +182,9 @@ fn own_canvas(layer: &PlotLayer) {
     let _ = layer.keeps_button_from_browser(codebrix_plotter::PlotterMouseButton::XButton1);
     layer.set_tracker_callback(None);
     layer.set_reduced_motion_override(None);
-    let _ = layer.last_render_stats();
+    layer.set_text_rendering(TextRendering::Outlines);
+    let _ = layer.text_rendering();
+    let _ = layer.last_render_stats().map(|s| (s.coverage_glyphs, s.coverage_fallbacks, s.glyphs_rasterized, s.glyph_upload_bytes));
     let _: AnimationViewId = layer.animation_view_id();
     let _helpers = (PlotLayer::handle_context_menu, PlotLayer::handle_extra_button);
 }
@@ -187,6 +196,7 @@ fn main() {
     let mut controller = PlotController::new();
     controller.bind_key_down(codebrix_plotter::PlotterKey::Home, PlotCommands::reset());
     let _view_types: Option<(PlotCanvasProps, PlotLayer)> = None;
+    let _text_props = |p: &PlotCanvasProps| p.text_rendering;
     component_property(&shared);
     let _own_canvas: fn(&PlotLayer) = own_canvas;
     let _component = PlotCanvas;

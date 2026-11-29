@@ -41,6 +41,7 @@ pub mod export;
 pub mod interaction;
 pub mod live;
 pub mod station;
+pub mod text_rendering;
 
 use codebrix_plotter::{DataPoint, PlotModel};
 

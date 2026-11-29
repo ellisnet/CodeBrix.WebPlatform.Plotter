@@ -1,5 +1,5 @@
 //! The one layout: the navigation (the gallery's pages from the registry, then the station page, the custom-elements
-//! page, the interaction page and the self-test) and the page.
+//! page, the export, interaction, live and animation pages, the text-rendering page and the self-test) and the page.
 
 use dioxus::prelude::*;
 
@@ -24,6 +24,7 @@ pub fn SiteLayout() -> Element {
                     Link { to: Route::InteractionPage {}, class: "text-slate-700 hover:text-indigo-700", active_class: "font-semibold text-indigo-700", "Interaction" }
                     Link { to: Route::LivePage {}, class: "text-slate-700 hover:text-indigo-700", active_class: "font-semibold text-indigo-700", "Live signals" }
                     Link { to: Route::AnimationPage {}, class: "text-slate-700 hover:text-indigo-700", active_class: "font-semibold text-indigo-700", "Animation" }
+                    Link { to: Route::TextRenderingPage {}, class: "text-slate-700 hover:text-indigo-700", active_class: "font-semibold text-indigo-700", "Text rendering" }
                     Link { to: Route::SelfTest {}, class: "text-slate-700 hover:text-indigo-700", active_class: "font-semibold text-indigo-700", "Self-test" }
                 }
             }

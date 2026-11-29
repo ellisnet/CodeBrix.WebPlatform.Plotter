@@ -48,9 +48,9 @@ repository = "https://github.com/ellisnet/CodeBrix.WebPlatform.Plotter"
 [dependencies]
 # Drawing (VectorScene, strokes, fills, clips, pictures), text (FontRegistry, measure_text) and
 # the curve and brush vocabulary (kurbo, peniko re-exported): the Animation package's crate.
-codebrix-webgpu-animation = "=1.10.4"
+codebrix-webgpu-animation = "=1.12.1"
 # The canvas host, the GPU context and wgpu (re-exported): the WebGpu package's crate.
-codebrix-webgpu = "=1.10.0"
+codebrix-webgpu = "=1.12.0"
 # The platform's browser-free shared crate, at the version the FrontendBuilder carries.
 codebrix-webplatform-types = "=1.1.0"
 # The perceptual colour maps (Viridis, Inferno, Magma, Plasma, Cividis and more): this package's

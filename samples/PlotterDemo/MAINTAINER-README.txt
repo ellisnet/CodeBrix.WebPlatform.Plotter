@@ -76,7 +76,8 @@ THE FRONTEND
                        and "Open Sans", fetched from the backend (api/fonts) with
                        the generated font_file_bytes call, into one FontRegistry
   src/routes.rs        the pages: /, /gallery/<slug>, /station, /custom,
-                       /export, /interaction, /live, /animation, /self-test
+                       /export, /interaction, /live, /animation, /text,
+                       /self-test
   src/layout.rs        the navigation (the gallery's pages from the registry)
   src/shell.rs         the start page and the gallery page (each plot 800 x 500
                        CSS pixels with its catalogue id and description; the
@@ -131,6 +132,20 @@ THE FRONTEND
                        reset, data transitions and entrances switched on and
                        off, the curve chosen, and a plot on the page's own clock
                        (pause, step, seek)
+  src/pages/text_rendering/  THE TEXT-RENDERING PAGE (/text): the maintainer's
+                       comparison of the LIBRARY'S two text settings, by eye.
+                       One plot in two columns at default font sizes 10, 12
+                       and 14: left TextRendering::Outlines (glyph outlines
+                       filled by the vector renderer), right the library's
+                       default, coverage text (glyph masks from the Animation
+                       crate's atlas on whole device pixels, edges corrected
+                       for the background the renderer finds). The columns
+                       differ only in PlotCanvas's text_rendering property.
+                       Under each row the same strings as HTML text in the
+                       demo's Roboto files, registered as web fonts through the
+                       FontFace API (web_fonts.rs), as the browser's own
+                       yardstick. Every other page draws coverage text, the
+                       library's default
   src/selftest/        the self-test (one checks_<group>.rs per group)
 
 THE REFERENCE PICTURES
@@ -150,11 +165,13 @@ THE SELF-TEST
 check in the page and the console, and "DONE n passed, m failed" in the page's
 title (?only=render,interaction runs only the groups whose names start with
 one of those; the groups are render, interaction, custom, station, export,
-animation, live, reference, robustness and robustness-clipboard; the check that the
+animation, live, text, reference, robustness and robustness-clipboard; the check that the
 fonts are registered runs every time).
   render       draws every plot of every registered gallery page (a frame
-               drawn, no plot error, text and lines in its scene), one line per
-               catalogue id
+               drawn, no plot error, text and lines in its scene, every text
+               handed over as coverage text), one line per catalogue id; then
+               one check that the first gallery plot's renderer drew coverage
+               glyphs from its atlas (its stats)
   interaction  drives the plot at the controller/event seam
                (PlotLayer::handle_input with the canvas host's own input
                values) and probes the canvas's real listeners with synthetic
@@ -176,8 +193,13 @@ fonts are registered runs every time).
                the time window moves, Stop ends the stream
   export       the export page: the SVG in both text modes well-formed and
                read back by the SVG reader, a GPU context, the PNG of the
-               layer at scale 2 (its size; the background, a flat colour and a
-               see-through pixel exact)
+               layer at scale 2 with coverage text (its size; the background,
+               a flat colour and a see-through pixel exact, away from text);
+               coverage text and outlines differ in a PNG where the text is
+               and only there; over an opaque export background every partly
+               covered text pixel lies on the browser's blend line of text and
+               background (within 3 steps), over a see-through one each is the
+               text's own colour at its alpha (plain coverage, within 4)
   robustness   the view's robustness in the browser: a cancelled Shift +
                drag zooms nothing, a canvas made again for the same model still
                wakes, a tracker look that calls its own layer, the wheel left to
@@ -198,6 +220,23 @@ fonts are registered runs every time).
                rescales the y axis with hysteresis, shows the newest 1 %, its
                read-out agrees, Pause holds the frames at 0 and Resume goes on
                from the paused time; the benchmark runs
+  text         the text-rendering page, from the renderer's stats
+               (PlotLayer::last_render_stats): six plots, no plot error; the
+               coverage column draws coverage glyphs with no fallback (its
+               -90 degree axis titles included), the outline column none (no
+               atlas); a still plot's scene built again rasterises and uploads
+               no glyph; the browser-text strips shown; ON THE PAGE (below) a
+               legend entry of the 12 px coverage plot (the legend inside the
+               plot area, its series lines and gridlines crossing behind it):
+               its partly covered pixels, read from the legend's right part,
+               on the browser's blend line of black over white; then a plot whose
+               labels are turned by 45 degrees: they fall back to outlines
+               (counted fallbacks), the rest stays coverage text; and ON THE
+               PAGE (below): two plots of text only - one with no model
+               background over the page's own colour (232, 238, 246), one with
+               an opaque model background (36, 40, 56) - their partly covered
+               text pixels, read from the composited page, on the browser's
+               blend line of text and background (within 3 steps)
   reference    the encoding of the reference pictures' data addresses
 
 Headless Chrome with the machine's GPU (Linux):
@@ -208,8 +247,25 @@ Headless Chrome with the machine's GPU (Linux):
 
 Drive it over its debugging protocol with a small client kept OUTSIDE the
 repository (the repository holds no scripts): open /, then /self-test (so that
-Back has somewhere to go), answer the ACTION line with
-Input.dispatchMouseEvent (button "back"), wait for the title "DONE ...", and
-read the console. Stop the Chrome and the backend you started by their own
+Back has somewhere to go), answer the ACTION lines, wait for the title "DONE
+...", and read the console. The two ACTION lines:
+  ACTION back-button X Y      press the Back mouse button there
+                              (Input.dispatchMouseEvent, button "back")
+  ACTION page-text ID B C ... THE PAGE-LEVEL CHECK: for each canvas element ID
+                              (or ID@X,Y,W,H: that part of it, CSS pixels),
+                              read its region of the COMPOSITED page (a
+                              protocol screenshot with a clip, read back as
+                              bytes - a probe, never compared with any other
+                              image), take the pixels whose every channel lies
+                              between the background B and the text colour C
+                              (r,g,b each) with a blend share of 0.06 to 0.94,
+                              measure each one's distance from the browser's
+                              blend line C a + B (1 - a), and type the verdict
+                              into the focused input (Input.insertText): "PASS
+                              ..." when each region has at least 100 such pixels
+                              (40 for a part of an element)
+                              all within 3 steps and over half its pixels are
+                              B, else "FAIL ..." (with the numbers). Without an
+                              answer within 20 s the check fails (it says so). Stop the Chrome and the backend you started by their own
 process ids. A browser without WebGPU (Firefox on Linux, for example) shows the
 "WebGPU is not available" message where each plot would be.

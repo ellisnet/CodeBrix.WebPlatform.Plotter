@@ -1,7 +1,7 @@
 //! Drawing (C# `IRenderContext`, `RenderingExtensions`, the decorator hook; where C# has
 //! `CodeBrix.Plotter.Skia`, this module holds the WebGPU side): the [`RenderContext`] trait
 //! everything draws through; the [`WebGpuRenderContext`] over the Animation crate's
-//! `VectorScene`; the [`SvgRenderContext`] / [`SvgExporter`] and the [`PngExporter`] (output); the
+//! `VectorScene` (text as COVERAGE TEXT by default, [`TextRendering`]); the [`SvgRenderContext`] / [`SvgExporter`] and the [`PngExporter`] (output); the
 //! [`RecordingRenderContext`] that lists draw calls for tests; geometric [`clipping`]; the drawing
 //! helpers and markers; math text; the [`RenderingDecorator`] hook and the hand-drawn
 //! [`XkcdRenderingDecorator`]; and the [`FontTextMeasurer`] over the Animation crate's font
@@ -19,6 +19,8 @@ mod svg;
 mod webgpu_geometry;
 mod webgpu_render_context;
 mod webgpu_text;
+#[cfg(test)]
+mod webgpu_text_background;
 mod xkcd_rendering_decorator;
 
 use std::rc::Rc;
@@ -34,6 +36,11 @@ pub use svg::{SvgExporter, SvgRenderContext, SvgTextMode};
 pub use render_helpers::{draw_circle, draw_line_pen, draw_line_segments_pen, draw_rectangle_thickness, fill_rectangle, reduce_points};
 pub use webgpu_render_context::{WebGpuRenderContext, WebGpuRenderStats, MAX_DASHES_PER_STROKE};
 pub use xkcd_rendering_decorator::{XkcdRenderingDecorator, XkcdRenderingOptions};
+/// How text is drawn and the background coverage text is corrected for: the Animation crate's
+/// types, named here for the settings of [`WebGpuRenderContext::set_text_rendering`],
+/// [`PngExporter::text_rendering`] and the plot layer and canvas (coverage text with the
+/// automatic background by default).
+pub use codebrix_webgpu_animation::text::{CoverageBackground, TextRendering};
 
 /// Wraps the render context a plot is drawn with in another (C# `PlotModel.RenderingDecorator`,
 /// a `Func<IRenderContext, IRenderContext>`): the model calls it once per render with the
@@ -59,5 +66,9 @@ mod tests_math_text_places;
 mod tests_webgpu;
 #[cfg(test)]
 mod tests_webgpu_robustness;
+#[cfg(test)]
+mod tests_webgpu_coverage_text;
+#[cfg(test)]
+pub(crate) use webgpu_text_background::{DrawnText, On};
 #[cfg(test)]
 mod tests_xkcd;

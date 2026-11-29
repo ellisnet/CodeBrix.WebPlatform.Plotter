@@ -2,7 +2,8 @@
 //! Skia namespace).
 
 use codebrix_webgpu::GpuContext;
-use codebrix_webgpu_animation::rendering::{OffscreenRenderer, VectorScene};
+use codebrix_webgpu_animation::rendering::{OffscreenRenderer, TextBackdrop, VectorScene};
+use codebrix_webgpu_animation::text::TextRendering;
 
 use super::pixels::encode_png;
 use super::readback::{render_and_read, EXPORT_FORMAT};
@@ -28,6 +29,17 @@ use crate::{PlotModel, PlotterColor, PlotterError, PlotterImage, PlotterRect};
 /// transparent background are un-premultiplied. The file carries an sRGB chunk and, for the
 /// scale, a resolution chunk (96 dots per inch times the scale).
 ///
+/// TEXT is drawn as the live plot draws it: COVERAGE TEXT by default
+/// ([`text_rendering`](Self::text_rendering)), rasterised at the export's scale (a scale of 2 makes
+/// glyphs of twice the size in pixels, never scaled pictures), with the automatic background
+/// (`CoverageBackground::Auto`): over a box the plot filled, corrected for that box; elsewhere over
+/// the export's background, which the renderer is told (its texture is cleared to it outside the
+/// renderer): an OPAQUE background as `TextBackdrop::Color`, so the edges are corrected for it; a
+/// see-through one as `TextBackdrop::Page` - plain coverage, which an image viewer or a page that
+/// composites the PNG's straight-alpha sRGB pixels in encoded values (as browsers do) turns into
+/// exactly a browser's blend over whatever lies under the picture. `TextRendering::Outlines` fills
+/// the glyph outlines.
+///
 /// PLOT ANIMATIONS (`crate::animation`): the picture shows every FINAL state, as an SVG export
 /// does, and a live view's running animation goes on undisturbed.
 ///
@@ -48,6 +60,10 @@ pub struct PngExporter {
     /// The background (no C# counterpart: C# paints the model's). `None` (the default): the
     /// model's `background`; an invisible colour: a see-through picture.
     pub background: Option<PlotterColor>,
+    /// How the text is drawn (no C# counterpart): `TextRendering::COVERAGE` (the default, as the
+    /// live plot) or `TextRendering::Outlines` - see
+    /// [`WebGpuRenderContext::set_text_rendering`].
+    pub text_rendering: TextRendering,
 }
 
 impl Default for PngExporter {
@@ -60,7 +76,7 @@ impl PngExporter {
     /// An exporter for a plot of `width` x `height` CSS pixels at scale 1 with the model's
     /// background.
     pub fn new(width: f64, height: f64) -> PngExporter {
-        PngExporter { width, height, scale: 1.0, background: None }
+        PngExporter { width, height, scale: 1.0, background: None, text_rendering: TextRendering::COVERAGE }
     }
 
     /// The scale used: the given one, or 1 when it is not a positive number.
@@ -90,9 +106,11 @@ impl PngExporter {
     }
 
     /// Draws the model (after `update(true)`) into `context`'s scene, in device pixels of the
-    /// export's scale - the synchronous half of an export. `context` is begun anew; keep one for
-    /// several exports (it keeps its laid-out texts and pictures).
+    /// export's scale - the synchronous half of an export. `context` is begun anew, with this
+    /// exporter's [`text_rendering`](Self::text_rendering). Keep one context for several exports
+    /// (it keeps its laid-out texts and pictures).
     pub fn record(&self, model: &mut PlotModel, context: &mut WebGpuRenderContext) {
+        context.set_text_rendering(self.text_rendering);
         context.begin(self.actual_scale());
         let area = PlotterRect::new(0.0, 0.0, self.width.max(0.0), self.height.max(0.0));
         context.set_visible_area(Some(area));
@@ -108,8 +126,19 @@ impl PngExporter {
     pub async fn render_scene(&self, gpu: &GpuContext, scene: &VectorScene, background: PlotterColor) -> Result<PlotterImage, PlotterError> {
         let (w, h) = self.pixel_size()?;
         let mut renderer = OffscreenRenderer::new(gpu, EXPORT_FORMAT);
+        renderer.set_text_backdrop(Self::text_backdrop_for(background));
         let pixels = render_and_read(gpu, &mut renderer, scene, w, h, background).await?;
         PlotterImage::from_rgba(w, h, pixels)
+    }
+
+    /// What coverage text lies over where the plot leaves the picture's background (see the type's
+    /// TEXT): an opaque background, that colour; a see-through one, plain coverage (`Page`).
+    pub fn text_backdrop_for(background: PlotterColor) -> TextBackdrop {
+        if background.a == 255 {
+            TextBackdrop::Color(codebrix_webgpu_animation::Color::from_rgb(background.r, background.g, background.b))
+        } else {
+            TextBackdrop::Page
+        }
     }
 
     /// The model as a picture (decoded pixels, straight-alpha sRGB).

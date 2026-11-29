@@ -1,7 +1,8 @@
 //! The self-test (`/self-test`): every check of the plotter in a real browser, without a person, one PASS or FAIL
 //! line per check in the page and the console, and a summary in the page's title ("DONE n passed, m failed"), so that
 //! a headless Chrome can run it and its result be read back (`?only=render,interaction` runs only the groups whose
-//! names start with one of these; the groups are render, interaction, custom, station, export, reference, robustness, robustness-clipboard, live and animation).
+//! names start with one of these; the groups are render, interaction, custom, station, export, reference, robustness, robustness-clipboard, live, animation
+//! and text).
 //!
 //! THE SEAM: the checks drive the plot at the controller/event seam - `PlotLayer::handle_input` with the canvas
 //! host's own `CanvasInput` values (a drag, the wheel, keys, a double-click, a hover), the same path the canvas's
@@ -17,6 +18,7 @@ mod checks_live;
 mod checks_render;
 mod checks_robustness;
 mod checks_station;
+mod checks_text;
 
 use std::cell::RefCell;
 
@@ -205,6 +207,9 @@ pub fn SelfTest() -> Element {
             if report.wants("live") {
                 checks_live::run(&mut report, fonts.clone().unwrap_or_default()).await;
             }
+            if report.wants("text") {
+                checks_text::run(&mut report, stage).await;
+            }
             if report.wants("reference") {
                 report.check("reference pictures: the data-address encoding", verdict(crate::reference::base64_matches_the_standard(), "base64 of RFC 4648's test vectors".to_string()));
             }
@@ -227,6 +232,8 @@ pub fn SelfTest() -> Element {
         }
         checks_live::LiveStage {}
         checks_animation::AnimationClockStage {}
+        checks_text::TextStage {}
+        checks_text::PageTextStage {}
         pre { id: "selftest-log", class: "mt-4 whitespace-pre-wrap text-xs",
             for line in lines.read().iter() {
                 "{line}\n"

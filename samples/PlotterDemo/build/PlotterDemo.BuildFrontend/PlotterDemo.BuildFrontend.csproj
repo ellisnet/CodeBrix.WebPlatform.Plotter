@@ -21,7 +21,7 @@
       sample is released.
     -->
     <WebPlatformPackageVersion>1.0.333.404</WebPlatformPackageVersion>
-    <PlotterPackageVersion>1.0.333.891</PlotterPackageVersion>
+    <PlotterPackageVersion>1.0.333.1253</PlotterPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>

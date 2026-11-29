@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use codebrix_webgpu::{use_gpu, CanvasClock, CanvasLayers, GpuUnavailable, RendererHandle, WebGpuBoundary, WebGpuCanvas, WebGpuUnavailable};
-use codebrix_webgpu_animation::text::FontRegistry;
+use codebrix_webgpu_animation::text::{FontRegistry, TextRendering};
 use dioxus::prelude::*;
 
 use super::web;
@@ -85,6 +85,12 @@ pub struct PlotCanvasProps {
     /// animation clock - `PlotModel::advance_animation_clock`).
     #[props(default)]
     pub clock: Option<CanvasClock>,
+    /// How the plot's text is drawn (`PlotLayer::set_text_rendering`): `TextRendering::COVERAGE`
+    /// (the default: crisp coverage text with a browser's weight) or `TextRendering::Outlines`
+    /// (glyph outlines filled by the vector renderer). Followed on every render; with a `layer` of
+    /// the application's own, that layer's setting is used instead.
+    #[props(default = TextRendering::COVERAGE)]
+    pub text_rendering: TextRendering,
 }
 
 impl PartialEq for PlotCanvasProps {
@@ -108,6 +114,7 @@ impl PartialEq for PlotCanvasProps {
             && self.label == other.label
             && self.unavailable_class == other.unavailable_class
             && self.clock == other.clock
+            && self.text_rendering == other.text_rendering
     }
 }
 
@@ -126,6 +133,8 @@ impl PartialEq for PlotCanvasProps {
 /// - The model's animations (`PlotModel::animation`, off by default: eased pan / zoom / reset,
 ///   data transitions, entrance effects) run the canvas's own clock while they run; `clock`
 ///   gives the canvas the application's clock instead.
+/// - Text is COVERAGE TEXT by default (`text_rendering: TextRendering::Outlines` goes back to
+///   glyph outlines).
 /// - The tracker and the zoom rectangle are drawn in the canvas; `on_tracker` hands the tracker's
 ///   hit to the application too.
 /// - Cursors are the canvas's CSS cursor; the browser's context menu is kept away from the canvas
@@ -188,10 +197,11 @@ fn PlotCanvasOnGpu(canvas: PlotCanvasProps) -> Element {
             clock
         }
     });
-    // Followed on every render (cheap): the model (a new handle replaces the shown one), the wheel option and the
-    // tracker callback.
+    // Followed on every render (cheap): the model (a new handle replaces the shown one), the text settings, the wheel
+    // option and the tracker callback.
     if props.layer.is_none() {
         layer.set_model(props.model.clone());
+        layer.set_text_rendering(props.text_rendering);
     }
     layer.set_leave_wheel_to_page(props.leave_wheel_to_page);
     let on_tracker = props.on_tracker;

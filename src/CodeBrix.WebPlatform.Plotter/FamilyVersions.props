@@ -24,7 +24,7 @@
   -->
   <PropertyGroup>
     <CodeBrixWebPlatformVersion>1.0.333.404</CodeBrixWebPlatformVersion>
-    <CodeBrixWebPlatformWebGpuVersion>1.0.333.637</CodeBrixWebPlatformWebGpuVersion>
+    <CodeBrixWebPlatformWebGpuVersion>1.0.333.1244</CodeBrixWebPlatformWebGpuVersion>
   </PropertyGroup>
 
 </Project>

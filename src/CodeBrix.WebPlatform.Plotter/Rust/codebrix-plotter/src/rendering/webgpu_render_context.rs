@@ -9,11 +9,13 @@ use std::sync::Arc;
 use codebrix_webgpu_animation::kurbo::{Affine, Ellipse, Rect, Shape};
 use codebrix_webgpu_animation::peniko::{Blob, Brush, Color, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality, ImageSampler};
 use codebrix_webgpu_animation::rendering::VectorScene;
-use codebrix_webgpu_animation::text::FontRegistry;
+use codebrix_webgpu_animation::text::{FontRegistry, TextRendering};
 
 use super::clipping::{clip_margin, dash_period, ClipBuffers, ClipResult};
 use super::webgpu_geometry::{bounded_dash_array, clamped_rect, is_axis_aligned, is_dashed, limited_rect, path_length, plot_stroke, polyline_path, polyline_path_in, segments_axis_aligned, segments_length, segments_path, wholly_outside, Placement, COORDINATE_LIMIT};
 use super::webgpu_text::TextCache;
+#[cfg(test)]
+use super::webgpu_text_background::{DrawNotes, DrawnText};
 use super::{FontTextMeasurer, RenderContext};
 use crate::foundation::is_positive;
 use crate::{EdgeRenderingMode, HorizontalAlignment, LineJoin, PlotterColor, PlotterError, PlotterImage, PlotterRect, PlotterSize, ScreenPoint, VerticalAlignment};
@@ -28,8 +30,13 @@ pub struct WebGpuRenderStats {
     pub strokes: usize,
     /// Sharp strokes: snapped to device pixels, whole device pixels wide (fixed-width strokes).
     pub sharp_strokes: usize,
-    /// Texts drawn (one per `draw_text` call that drew glyphs).
+    /// Texts drawn (one per `draw_text` call that drew glyphs), whichever way.
     pub texts: usize,
+    /// Of those, the texts handed to the renderer as COVERAGE TEXT (one coverage-text run each;
+    /// the renderer itself may still draw a run as outlines - a turn that is not a quarter turn,
+    /// a glyph above its largest coverage size: its `RenderStats::coverage_fallbacks` counts
+    /// those). The rest were filled as glyph outlines.
+    pub coverage_texts: usize,
     /// Pictures drawn.
     pub images: usize,
     /// Clips pushed.
@@ -67,7 +74,10 @@ pub const MAX_DASHES_PER_STROKE: f64 = 200_000.0;
 /// - TEXT: laid out by the Animation crate's text engine in fonts of the [`FontRegistry`] (bytes
 ///   the application registered: never a system font, no fallback font), MEASURED by the
 ///   context's [`FontTextMeasurer`] over the same registry (so what is measured is what is
-///   drawn), placed by both alignments, then rotated about the anchor. The family and weight resolve to
+///   drawn), placed by both alignments, then rotated about the anchor. DRAWN AS COVERAGE TEXT by
+///   default ([`set_text_rendering`](WebGpuRenderContext::set_text_rendering): crisp glyph masks
+///   on whole device pixels, their edges corrected for the colour behind the text - see that
+///   method); `TextRendering::Outlines` fills the glyph outlines. The family and weight resolve to
 ///   a registered font as the measurer says (weight 600 and more: "<family> Bold" when
 ///   registered). With no font registered, or an unknown family, the text is NOT drawn and the
 ///   error is handed over in [`take_error`](RenderContext::take_error) (the model reports it as
@@ -105,11 +115,19 @@ pub struct WebGpuRenderContext {
     clip_buffers: ClipBuffers,
     /// The path elements of the last stroked polyline, kept for the next one.
     path_storage: Vec<codebrix_webgpu_animation::kurbo::PathEl>,
+    /// How text is drawn (coverage text by default).
+    text_rendering: TextRendering,
+    /// The draws since `begin` (tests: what `CoverageBackground::Auto` looks at).
+    #[cfg(test)]
+    draw_notes: DrawNotes,
+    /// Each text drawn since `begin` and how it was handed to the scene (tests).
+    #[cfg(test)]
+    drawn_texts: Vec<DrawnText>,
 }
 
 impl std::fmt::Debug for WebGpuRenderContext {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("WebGpuRenderContext").field("measurer", &self.measurer).field("ratio", &self.ratio).field("clip_depth", &self.clip_depth).field("stats", &self.stats).finish()
+        f.debug_struct("WebGpuRenderContext").field("measurer", &self.measurer).field("ratio", &self.ratio).field("clip_depth", &self.clip_depth).field("stats", &self.stats).field("text_rendering", &self.text_rendering).finish()
     }
 }
 
@@ -140,7 +158,61 @@ impl WebGpuRenderContext {
             visible_area: None,
             clip_buffers: ClipBuffers::new(),
             path_storage: Vec::new(),
+            text_rendering: TextRendering::COVERAGE,
+            #[cfg(test)]
+            draw_notes: DrawNotes::default(),
+            #[cfg(test)]
+            drawn_texts: Vec::new(),
         }
+    }
+
+    /// How the context draws text (no C# counterpart). Kept across [`begin`](Self::begin).
+    ///
+    /// - `TextRendering::COVERAGE` (= `Coverage(CoverageBackground::Auto)`, THE DEFAULT): the
+    ///   Animation crate's COVERAGE TEXT - each glyph rasterised once into a glyph atlas at its
+    ///   size in device pixels and drawn as a mask on whole device pixels, its partly covered
+    ///   pixels given the weight a browser's text has. `Auto` lets the renderer find what lies
+    ///   behind each text itself: when the topmost earlier draw meeting the text is a solid
+    ///   rectangle at least 90 % opaque that holds it (the model's background where the plot
+    ///   layer fills it, an outline-free legend or annotation box, a bar), corrected for its
+    ///   colour; otherwise by the renderer's backdrop (the page through a transparent canvas:
+    ///   plain coverage; the colour of an opaque canvas clear or of a PNG export's background:
+    ///   corrected for it). The context never passes a colour of its own. The renderer draws as
+    ///   outlines by itself what coverage text cannot draw: a turn that is not a quarter turn (an
+    ///   axis label at 45 degrees; -90, 90 and 180 stay coverage text) and glyphs above 64 device
+    ///   pixels (`COVERAGE_TEXT_MAX_SIZE`).
+    /// - `TextRendering::Coverage(CoverageBackground::Color(c))` / `Coverage(FromTint)`: coverage
+    ///   text corrected for that background, the same for every text (the Animation crate's rules).
+    /// - `TextRendering::Outlines`: the glyph outlines filled by the vector renderer (4x
+    ///   multisampling, positions exactly as laid out), one fill per text - the library's text
+    ///   before coverage text.
+    ///
+    /// Measuring, alignment, rotation, clipping and the errors are the same either way.
+    pub fn set_text_rendering(&mut self, rendering: TextRendering) {
+        self.text_rendering = rendering;
+    }
+
+    /// How the context draws text (see [`set_text_rendering`](Self::set_text_rendering)).
+    pub fn text_rendering(&self) -> TextRendering {
+        self.text_rendering
+    }
+
+    /// The draws since [`begin`](Self::begin) (tests).
+    #[cfg(test)]
+    pub(crate) fn draw_notes(&self) -> &DrawNotes {
+        &self.draw_notes
+    }
+
+    /// Notes a draw's box (tests; kurbo's box in CSS pixels).
+    #[cfg(test)]
+    fn note_draw(&mut self, b: Rect) {
+        self.draw_notes.note(PlotterRect::new(b.x0, b.y0, b.width(), b.height()));
+    }
+
+    /// Each text drawn since [`begin`](Self::begin), in order (tests).
+    #[cfg(test)]
+    pub(crate) fn drawn_texts(&self) -> &[DrawnText] {
+        &self.drawn_texts
     }
 
     /// The area that can be seen when no clip is pushed (CSS pixels; `None`, the default: ±1e7
@@ -232,6 +304,10 @@ impl WebGpuRenderContext {
         self.scene.reset();
         self.clip_depth = 0;
         self.clips.clear();
+        #[cfg(test)]
+        self.draw_notes.clear();
+        #[cfg(test)]
+        self.drawn_texts.clear();
         self.stats = WebGpuRenderStats::default();
         self.ratio = if pixel_ratio.is_finite() && pixel_ratio > 0.0 { pixel_ratio } else { 1.0 };
     }
@@ -289,6 +365,8 @@ impl WebGpuRenderContext {
         let device = self.device();
         self.scene.fill(Fill::NonZero, device, &Self::solid(fill), None, shape);
         self.stats.fills += 1;
+        #[cfg(test)]
+        self.note_draw(shape.bounding_box());
     }
 
     /// Strokes a path given in CSS pixels (already snapped for a sharp placement).
@@ -309,6 +387,8 @@ impl WebGpuRenderContext {
             self.scene.stroke(&style, device, &brush, None, path);
             self.stats.strokes += 1;
         }
+        #[cfg(test)]
+        self.note_draw(path.bounding_box().inflate(thickness / 2.0, thickness / 2.0));
     }
 
     /// The rectangle's edges as a sharp or exact placement asks, for its fill and its stroke.
@@ -439,6 +519,11 @@ impl RenderContext for WebGpuRenderContext {
         let stroked = stroke.is_visible() && thickness > 0.0;
         let Some((fill_box, stroke_box)) = self.placed_rect(rectangle, placement, thickness, stroked) else { return };
         if fill_box.width() > 0.0 && fill_box.height() > 0.0 {
+            #[cfg(test)]
+            if let Some(r) = limited_rect(rectangle) {
+                let shown = self.clips.last().map_or(r, |clip| clip.intersect(r));
+                self.draw_notes.rectangle_next(shown, fill);
+            }
             self.fill_shape(&fill_box, fill);
         }
         if stroked {
@@ -493,7 +578,29 @@ impl RenderContext for WebGpuRenderContext {
             self.scene.push_clip_layer(place, &area);
             self.stats.clips += 1;
         }
-        self.scene.fill(Fill::NonZero, place, &Self::solid(fill), None, &laid_out.outline);
+        let rendering = self.text_rendering;
+        if rendering.is_coverage() {
+            let color = Color::from_rgba8(fill.r, fill.g, fill.b, fill.a);
+            self.scene.draw_text_layout(&laid_out.layout, place, color, rendering);
+            self.stats.coverage_texts += 1;
+        } else {
+            self.scene.fill(Fill::NonZero, place, &Self::solid(fill), None, &laid_out.outline);
+        }
+        #[cfg(test)]
+        {
+            // The text's measured box (cut by its clip), turned, in CSS pixels: what the mirror of Auto looks under.
+            let whole = Rect::new(0.0, 0.0, size.width, size.height);
+            let local = clip.map_or(whole, |(x0, y0, x1, y1)| whole.intersect(Rect::new(x0, y0, x1, y1)));
+            let b = (Affine::translate((p.x, p.y)) * Affine::rotate(rotation.to_radians()) * Affine::translate((dx, dy))).transform_rect_bbox(local);
+            let on = self.draw_notes.under(PlotterRect::new(b.x0, b.y0, b.width(), b.height()));
+            // The exact device position of its first inked glyph's pen (where the renderer rounds from).
+            let pen = laid_out.layout.clusters().iter().find(|c| c.has_ink()).map(|c| {
+                let o = place * codebrix_webgpu_animation::kurbo::Point::new(c.origin().x as f64, c.origin().y as f64);
+                (o.x, o.y)
+            });
+            self.drawn_texts.push(DrawnText { text: text.to_string(), rendering, on, pen });
+            self.note_draw(b);
+        }
         self.stats.texts += 1;
         if clip.is_some() {
             self.scene.pop_layer();
@@ -537,6 +644,8 @@ impl RenderContext for WebGpuRenderContext {
         let device = self.device();
         self.scene.fill(Fill::NonZero, device, &brush, Some(place), &area);
         self.stats.images += 1;
+        #[cfg(test)]
+        self.note_draw(area);
     }
 
     fn push_clip(&mut self, clipping_rectangle: PlotterRect) {

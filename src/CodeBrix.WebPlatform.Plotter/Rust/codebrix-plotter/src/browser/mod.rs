@@ -49,4 +49,6 @@ mod tests_export;
 #[cfg(test)]
 mod tests_robustness;
 #[cfg(test)]
+mod tests_text_rendering;
+#[cfg(test)]
 mod tests_view_seams;

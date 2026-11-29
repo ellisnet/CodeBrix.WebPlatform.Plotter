@@ -248,6 +248,89 @@ with kerning; one direction per line (no bidirectional reordering). Text adds to
 size of the Animation crate's text engine (every plot has text, so a plotting frontend always
 carries it).
 
+TEXT RENDERING: COVERAGE TEXT BY DEFAULT, OUTLINES ON REQUEST
+=============================================================
+Every text the plot draws on a canvas - and in a PNG export - is COVERAGE TEXT by default: the
+WebGpu.Animation package's crisp small text (its AGENT-README: COVERAGE TEXT). Each glyph is
+rasterised ONCE into the renderer's glyph atlas at its size in DEVICE pixels (exact area coverage,
+256 levels), placed on whole device pixels (the baseline on a pixel row, the pen at the nearest
+quarter of a device pixel) and drawn texel for texel in the text's colour, its partly covered
+pixels given the weight a browser's own text has. WHY IT IS THE DEFAULT HERE: a plot is small text
+- tick labels, legend entries, read-outs at 10 to 14 px - upright, the same size from frame to
+frame and drawn again many times; filled outlines (4x multisampling) make such text thinner and
+rougher than the page's text beside the plot.
+
+THE ONE SETTING (layout is the same either way: every text is measured, aligned, turned and
+clipped exactly as before; only how its glyphs reach the pixels changes):
+    PlotCanvas { model, fonts, text_rendering: TextRendering::Outlines, .. }   // plot and tracker
+    layer.set_text_rendering(TextRendering::Outlines)          // a PlotLayer (scene built again)
+    PngExporter { text_rendering: TextRendering::Outlines, ..PngExporter::new(w, h) }
+    context.set_text_rendering(TextRendering::Outlines)        // a WebGpuRenderContext of your own
+  TextRendering::COVERAGE (the default everywhere in this library) is
+  TextRendering::Coverage(CoverageBackground::Auto); TextRendering::Outlines fills the glyph
+  outlines through the vector renderer, one fill per text (the library's text before coverage
+  text); Coverage(CoverageBackground::Color(c)) / Coverage(FromTint) correct every text for one
+  background of your choice. `codebrix_plotter::rendering::{TextRendering, CoverageBackground}`
+  are the Animation crate's types, named again there. With a `layer` of your own given to
+  PlotCanvas, the layer's setting counts (PlotCanvas's property is for the layer it makes).
+
+THE BACKGROUND (what the edge weight is worked out for): the library asks for
+CoverageBackground::Auto for every text and passes NO colour of its own - never the page's (on a
+transparent canvas the browser blends the canvas over the page itself; a page colour would correct
+the text twice). The WebGpu.Animation renderer decides per text:
+  - OVER A BOX OR BACKGROUND OF THE PLOT: the topmost earlier solid fill at least 90 % opaque that
+    HOLDS the whole text decides - the edges are corrected for its colour. Draws that only CROSS
+    the text are passed over: a box's own outline, gridlines, series lines, markers, other text.
+    The plot layer fills the model's `background` into its scene, so an opaque model background (a
+    dark theme included) lies under every text of the plot that no nearer box holds; so do the plot
+    area's background, a legend's or text annotation's box (with or without an outline), the
+    tracker's box (white at 0xF2: nearly opaque, so it counts) and a bar under a label.
+  - SOMETHING OF THE PLOT UNDER THE TEXT BUT NO FILL HOLDING IT (a transparent plot's legend entry
+    over its gridlines and series lines): corrected as the tint implies (white behind dark text,
+    black behind light text).
+  - NOTHING OF THE PLOT UNDER THE TEXT: the BACKDROP, which both of the layer's renderers (the
+    plot's and the tracker's) are given each frame from the canvas: on PlotCanvas's transparent
+    canvas the PAGE (plain coverage: exactly the browser's blend over any page colour - the title
+    and axis labels of a plot with no model background); on an opaque canvas its clear colour.
+  - THE APPROXIMATIONS (the WebGpu.Animation package documents them): where a crossing draw lies
+    under the text (a gridline through a label, a thick line behind a legend entry) those pixels
+    are corrected for the fill under it, not for that draw; what shows through a nearly opaque box
+    is left out; a 64-pixel area crowded with thousands of draws is taken as "something under the
+    text" (the tint).
+  - PNG EXPORT: the exporter tells its renderer the export's background (its texture is cleared to
+    it outside the renderer): an OPAQUE background as the backdrop colour (corrected for it); a
+    see-through one as the page (plain coverage, which an image viewer or a page compositing the
+    PNG's straight-alpha sRGB pixels in encoded values turns into exactly a browser's blend over
+    what lies under the picture). PngExporter::text_backdrop_for(background) says which.
+
+FALLS BACK TO OUTLINES BY ITSELF (the renderer decides; RenderStats::coverage_fallbacks counts
+each): a text turned by an angle that is not a quarter turn (axis labels at 45 degrees; the
+y axis's title at -90, and 90 and 180, stay coverage text, drawn turned), a glyph above
+COVERAGE_TEXT_MAX_SIZE (64) DEVICE pixels (a 40 px title at a pixel ratio of 2), a session paint
+look, text in a mask. Nothing breaks: those texts look as with Outlines.
+
+PIXEL RATIO: the glyphs are rasterised for the ratio the scene is drawn at (1, 1.25, 2: a new
+size, never a scaled picture); a PNG at scale 2 is rasterised at twice the size.
+
+POSITIONS: each glyph is rounded ONCE from its exact device position - its baseline to a pixel
+row, its pen to the nearest quarter pixel - so no glyph is more than half a device pixel across
+and an eighth along the line from its exact place. MATH TEXT is one text per piece, each rounded
+so: a superscript or subscript against its base is off by under one device pixel across the line
+(measured: at most 0.50 px across and 0.125 px along from its exact place; 0.95 px across and
+0.23 px along between neighbouring pieces, at ratios 1 to 2 and sizes 10 to 14). The hand-drawn
+style draws its text through the same context unchanged.
+
+WHAT IT COSTS: each renderer keeps its own atlas, made on first use (a plot layer has two
+renderers, the plot's and the tracker's; a PNG export one): pages of one byte a texel, 256 x 256
+growing to 1024 x 1024, at most 4; a still plot rasterises and uploads nothing from frame to frame;
+a NEW glyph (a new label, size or ratio) costs one CPU rasterisation. Read it in
+PlotLayer::last_render_stats(): coverage_glyphs, coverage_fallbacks, glyphs_rasterized,
+glyph_atlas_pages, glyph_atlas_bytes, glyph_upload_bytes; and in PlotLayer::scene_stats():
+WebGpuRenderStats::coverage_texts (the texts handed over as coverage text) beside texts.
+
+SVG OUTPUT is unchanged: SvgTextMode::Text (<text> naming the family) or Outlines (glyph paths);
+coverage text exists only where the WebGPU renderer draws pixels.
+
 
 THE MINIMUM VIABLE PLOT
 =======================
@@ -1161,9 +1244,10 @@ THE IMPLEMENTATIONS
   WebGpuRenderContext (the live plot's and the PNG output's): turns every call into kurbo shapes
   and peniko brushes in an Animation `VectorScene`, in device pixels. new(fonts) /
   with_measurer(measurer); begin(pixel_ratio) before a plot is drawn into it; scene() to draw;
-  stats() (WebGpuRenderStats: fills, strokes, sharp_strokes, texts, images, clips, culled,
-  solid_for_too_many_dashes); set_visible_area. EDGES: PreferSharpness and PreferSpeed (and
-  Adaptive for shapes of horizontal and vertical edges only) SNAP to device pixels and draw a
+  stats() (WebGpuRenderStats: fills, strokes, sharp_strokes, texts, coverage_texts, images,
+  clips, culled, solid_for_too_many_dashes, points); set_visible_area; set_text_rendering /
+  text_rendering (COVERAGE TEXT by default: TEXT RENDERING). EDGES: PreferSharpness and
+  PreferSpeed (and Adaptive for shapes of horizontal and vertical edges only) SNAP to device pixels and draw a
   FIXED-WIDTH stroke a whole number of device pixels wide (a 1-unit gridline is one crisp pixel on
   any screen; a thin sharp fill keeps at least one device pixel); Automatic and
   PreferGeometricAccuracy draw the exact geometry, anti-aliased. Text is laid out once per text,
@@ -2856,6 +2940,10 @@ TEXT, FONTS AND COLOUR
   - Simple palettes: a few entries one step off at exact integer boundaries.
   - Colour interpolation outside 0..1: wraps -> saturates.
   - PlotterColor::parse: no colour names -> colour names accepted too.
+  - Text on the screen and in PNG files: Skia's text -> the Animation crate's COVERAGE TEXT by
+    default (glyph masks on whole device pixels with a browser's edge weight; a glyph moves up to
+    half a device pixel; turns that are not quarter turns and glyphs above 64 device pixels as
+    outlines), or glyph outlines with TextRendering::Outlines (TEXT RENDERING).
   - Math text: rotation with 5-decimal sine and cosine -> exact (runs differ by up to 1e-3 units).
   - Hand-drawn style: font "Humor Sans" by default -> no font change by default (none is
     bundled); wobble pseudo-random -> seeded per shape (a still plot never shimmers; hiding one
@@ -3064,6 +3152,20 @@ BROWSERS: WHAT WAS AND WAS NOT RUN
     menu, a REAL press of the Back button over the plot), the custom-elements page, the backend-data
     page (a request and a SignalR stream), PNG and SVG export with their downloads, and the
     clipboard's refusal on an insecure page. All passed.
+  - COVERAGE TEXT in Chrome (the self-test, from the renderer's stats): every gallery plot hands
+    all its texts over as coverage text and a gallery plot draws coverage glyphs from its atlas;
+    the text-rendering page's coverage plots draw coverage glyphs with no fallback (their -90
+    degree axis titles included) and its outline plots none (no atlas made); a still plot's scene
+    built again rasterises and uploads no glyph; labels at 45 degrees fall back to outlines; the
+    PNG export's pixel checks (its background, a flat colour, a see-through pixel) hold with
+    coverage text at scale 2, coverage text and outlines differ in a PNG where the text is and
+    only there, and partly covered text pixels of an opaque-background PNG lie on the browser's
+    blend line of text and background colour. ON THE PAGE (the composited page read back by the
+    test tool): partly covered text pixels of a plot with no model background over the page's own
+    colour, and of a plot with an opaque model background, lie on the browser's blend line
+    within a few steps; so do those of a legend entry of the text-rendering page's coverage plot
+    (inside the plot area, lines crossing behind the legend). HOW it looks is judged by people (the sample's /text page compares the
+    two settings with the browser's own text); no picture comparison exists.
   - Forward (XButton2) prevention: same code as Back, NOT checked. Ctrl + PageUp / PageDown: left
     to the browser, NOT exercised.
   - FIREFOX on Linux has no WebGPU: it shows the family's "WebGPU is not available" message where a
@@ -3081,6 +3183,10 @@ BROWSERS: WHAT WAS AND WAS NOT RUN
     the GPU memory a layer with its own area saves; panning or zooming the backend-data page's
     plot while it streams; an SVG in text mode opened in a viewer that lacks the fonts. PNG export
     runs only in a browser (the host build has no GPU backend), so it is tested there only.
+    Coverage text: the edge colours where a crossing draw lies under the text, and the tracker's
+    text (the in-layer checks are a legend entry and text on a model background); a real
+    screen of pixel ratio 1.25 or 2 (pages were captured at ratio 2 by emulation only); the CPU
+    time of rasterising glyphs in wasm; atlas eviction on a real GPU; tiling and mobile GPUs.
 
   - ANIMATION in Chrome: the self-test checks that animation off draws one frame, that an eased
     zoom ends exactly at the animation-off range and the canvas then idles, that a notch during an
@@ -3145,6 +3251,8 @@ QUICK REFERENCE CARD
     // Show it (Dioxus):
     let model = use_hook(|| SharedPlotModel::new(m));
     rsx! { PlotCanvas { model: model.clone(), fonts, class: "h-96 w-full" } }
+    // Text: coverage text by default; glyph outlines instead:
+    PlotCanvas { .., text_rendering: TextRendering::Outlines }      // layer.set_text_rendering(..), PngExporter { text_rendering, .. }
 
     // Change it:
     model.update(|m| { /* .. */ });  model.invalidate_plot(true);    // false: look / layout only

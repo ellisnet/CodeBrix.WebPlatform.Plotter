@@ -326,17 +326,19 @@ fn scene_numbers_are_sane(rc: &WebGpuRenderContext) -> Result<(), String> {
 #[test]
 fn a_clipped_text_with_an_unbounded_height_stays_finite_at_pixel_ratio_two_and_rotated() {
     let Some(fonts) = roboto() else { return };
-    for ratio in [1.0, 2.0, 3.0] {
+    for (ratio, rendering) in [1.0, 2.0, 3.0].into_iter().flat_map(|r| [(r, codebrix_webgpu_animation::text::TextRendering::COVERAGE), (r, codebrix_webgpu_animation::text::TextRendering::Outlines)]) {
         for rotation in [0.0, -90.0, 33.0] {
             let mut rc = WebGpuRenderContext::new(fonts.clone());
+            rc.set_text_rendering(rendering);
             rc.begin(ratio);
             rc.push_clip(PlotterRect::new(0.0, 0.0, 400.0, 300.0));
             rc.draw_text(ScreenPoint::new(100.0, 100.0), "A long title that is clipped", PlotterColors::BLACK, None, 14.0, 700.0, rotation, HorizontalAlignment::Center, VerticalAlignment::Top, Some(PlotterSize::new(40.0, f64::MAX)));
             rc.draw_text(ScreenPoint::new(100.0, 100.0), "Another", PlotterColors::BLACK, None, 14.0, 400.0, rotation, HorizontalAlignment::Center, VerticalAlignment::Top, Some(PlotterSize::new(f64::INFINITY, f64::NAN)));
             rc.pop_clip();
             assert!(rc.stats().texts == 2, "{:?}", rc.stats());
+            assert_eq!(rc.stats().coverage_texts, if rendering.is_coverage() { 2 } else { 0 }, "{rendering:?}");
             if let Err(e) = scene_numbers_are_sane(&rc) {
-                panic!("ratio {ratio}, rotation {rotation}: {e}");
+                panic!("ratio {ratio}, rotation {rotation}, {rendering:?}: {e}");
             }
         }
     }
@@ -398,13 +400,16 @@ fn a_bold_text_without_a_family_resolves_to_the_first_familys_bold_face() {
     assert_eq!(m.resolve_family(Some("Roboto"), 700.0).as_deref(), Some("Roboto Bold"));
     // Drawing takes the same face as measuring: the WebGPU context draws a family-less bold text
     // exactly as the same text named "Roboto Bold".
-    let draw = |family: Option<&str>, weight: f64| {
+    let draw = |family: Option<&str>, weight: f64, rendering: codebrix_webgpu_animation::text::TextRendering| {
         let mut rc = WebGpuRenderContext::new(fonts.clone());
+        rc.set_text_rendering(rendering);
         rc.begin(1.0);
         rc.draw_text(ScreenPoint::new(10.0, 10.0), "Title", PlotterColors::BLACK, family, 14.0, weight, 0.0, HorizontalAlignment::Left, VerticalAlignment::Top, None);
         format!("{:?}", rc.scene())
     };
-    assert_eq!(draw(None, 700.0), draw(Some("Roboto Bold"), 400.0));
+    for rendering in [codebrix_webgpu_animation::text::TextRendering::COVERAGE, codebrix_webgpu_animation::text::TextRendering::Outlines] {
+        assert_eq!(draw(None, 700.0, rendering), draw(Some("Roboto Bold"), 400.0, rendering), "{rendering:?}");
+    }
     // Without a "Roboto Bold" the first family itself.
     let only = FontRegistry::new();
     only.register_font(roboto_bytes().unwrap(), Some("Roboto")).unwrap();

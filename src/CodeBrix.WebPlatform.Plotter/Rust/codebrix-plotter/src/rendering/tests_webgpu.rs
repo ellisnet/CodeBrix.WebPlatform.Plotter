@@ -1,7 +1,7 @@
 //! Host tests of the WebGPU render context: what it records into the scene (through the scene's
 //! public counts and the context's own), the edge rules, text measured as drawn, and the errors.
 
-use codebrix_webgpu_animation::text::FontRegistry;
+use codebrix_webgpu_animation::text::{FontRegistry, TextRendering};
 
 use super::webgpu_geometry::{plot_stroke, Placement};
 use super::*;
@@ -155,7 +155,17 @@ fn measure_and_draw_agree_and_texts_are_laid_out_once() {
     }
     assert_eq!(rc.cached_text_count(), before + 1, "laid out once, drawn three times");
     assert_eq!(rc.stats().texts, 3);
+    // Coverage text (the default): one glyph run per text, no outline fill.
+    assert_eq!((rc.stats().coverage_texts, rc.scene().coverage_runs().len(), count_items(&rc, "Fill {")), (3, 3, 0));
     assert!(rc.take_error().is_none());
+    // As outlines: one filled outline per text, no glyph run.
+    rc.set_text_rendering(TextRendering::Outlines);
+    rc.begin(1.0);
+    for _ in 0..3 {
+        rc.draw_text(ScreenPoint::new(50.0, 50.0), "Plot", PlotterColors::BLACK, None, 12.0, 400.0, 90.0, HorizontalAlignment::Right, VerticalAlignment::Bottom, None);
+    }
+    assert_eq!(rc.cached_text_count(), before + 1, "the same laid-out text");
+    assert_eq!((rc.stats().texts, rc.stats().coverage_texts, rc.scene().coverage_runs().len(), count_items(&rc, "Fill {")), (3, 0, 0, 3));
 }
 
 #[test]
@@ -174,15 +184,26 @@ fn bold_text_resolves_to_the_registered_bold_family() {
 #[test]
 fn max_size_clips_the_text_and_rotation_keeps_the_count() {
     let Some(fonts) = fonts_with_roboto() else { return };
-    let mut rc = WebGpuRenderContext::new(fonts);
-    rc.begin(2.0);
-    rc.draw_text(ScreenPoint::new(10.0, 10.0), "A long axis title", PlotterColors::BLACK, None, 12.0, 400.0, -90.0, HorizontalAlignment::Center, VerticalAlignment::Middle, Some(PlotterSize::new(20.0, 10.0)));
-    assert_eq!(rc.stats().clips, 1);
-    assert_eq!(count_items(&rc, "PushClip {"), 1);
-    assert_eq!(count_items(&rc, "Pop"), 1);
-    rc.draw_text(ScreenPoint::new(10.0, 10.0), "Fits", PlotterColors::BLACK, None, 12.0, 400.0, 0.0, HorizontalAlignment::Left, VerticalAlignment::Top, Some(PlotterSize::new(500.0, 500.0)));
-    assert_eq!(rc.stats().clips, 1, "a text that fits needs no clip");
-    assert_eq!(rc.clip_count(), 0, "a text clip is not one of the plot's clips");
+    for rendering in [TextRendering::COVERAGE, TextRendering::Outlines] {
+        let mut rc = WebGpuRenderContext::new(fonts.clone());
+        rc.set_text_rendering(rendering);
+        rc.begin(2.0);
+        rc.draw_text(ScreenPoint::new(10.0, 10.0), "A long axis title", PlotterColors::BLACK, None, 12.0, 400.0, -90.0, HorizontalAlignment::Center, VerticalAlignment::Middle, Some(PlotterSize::new(20.0, 10.0)));
+        assert_eq!(rc.stats().clips, 1);
+        assert_eq!(count_items(&rc, "PushClip {"), 1);
+        assert_eq!(count_items(&rc, "Pop"), 1);
+        rc.draw_text(ScreenPoint::new(10.0, 10.0), "Fits", PlotterColors::BLACK, None, 12.0, 400.0, 0.0, HorizontalAlignment::Left, VerticalAlignment::Top, Some(PlotterSize::new(500.0, 500.0)));
+        assert_eq!(rc.stats().clips, 1, "a text that fits needs no clip");
+        assert_eq!(rc.clip_count(), 0, "a text clip is not one of the plot's clips");
+        // The texts themselves: two glyph runs (coverage text) or two filled outlines.
+        let (runs, fills) = (rc.scene().coverage_runs().len(), count_items(&rc, "Fill {"));
+        assert_eq!((runs, fills), if rendering.is_coverage() { (2, 0) } else { (0, 2) }, "{rendering:?}");
+        // The run sits between the text's clip and its pop: "PushClip ... Glyphs/Fill ... Pop".
+        let text = format!("{:?}", rc.scene());
+        let (clip, pop) = (text.find("PushClip {").unwrap(), text.find("Pop").unwrap());
+        let drawn = text.find(if rendering.is_coverage() { "Glyphs {" } else { "Fill {" }).unwrap();
+        assert!(clip < drawn && drawn < pop, "{rendering:?}: the clipped text is drawn inside its clip");
+    }
 }
 
 #[test]
@@ -222,12 +243,26 @@ fn a_whole_model_renders_with_text_axes_and_series() {
     assert!(stats.strokes > 0, "the series is anti-aliased: {stats:?}");
     assert_eq!(rc.clip_count(), 0);
     assert_eq!(count_items(&rc, "PushClip {"), stats.clips);
+    // Coverage text: every text one glyph run; the fills are the plot's own shapes only.
+    assert_eq!(stats.coverage_texts, stats.texts, "{stats:?}");
+    assert_eq!(rc.scene().coverage_runs().len(), stats.texts);
+    assert_eq!(count_items(&rc, "Fill {"), stats.fills);
+    assert_eq!(rc.scene().draw_count(), stats.fills + stats.strokes + stats.sharp_strokes + stats.images + stats.texts);
     // The same model again: every label comes from the cache.
     let cached = rc.cached_text_count();
     rc.begin(1.5);
     model.render(&mut rc, PlotterRect::new(0.0, 0.0, 800.0, 500.0));
     assert_eq!(rc.cached_text_count(), cached);
     assert_eq!(rc.stats(), stats, "the same scene again");
+    // As outlines: the same texts, each one filled outline.
+    rc.set_text_rendering(TextRendering::Outlines);
+    rc.begin(1.5);
+    model.render(&mut rc, PlotterRect::new(0.0, 0.0, 800.0, 500.0));
+    let outlines = rc.stats();
+    assert_eq!(outlines, WebGpuRenderStats { coverage_texts: 0, ..stats }, "the same scene but the text's kind");
+    assert!(rc.scene().coverage_runs().is_empty());
+    assert_eq!(count_items(&rc, "Fill {"), stats.fills + stats.texts);
+    assert_eq!(rc.cached_text_count(), cached, "laid out once for both");
 }
 
 #[test]

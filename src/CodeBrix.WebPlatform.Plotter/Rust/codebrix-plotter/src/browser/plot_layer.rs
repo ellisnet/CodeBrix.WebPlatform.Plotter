@@ -6,8 +6,8 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use codebrix_webgpu::{CanvasClock, CanvasFrame, CanvasInput, CanvasLayers, CanvasRenderer, CanvasTarget, GpuContext, ModifierKeys, RendererHandle};
-use codebrix_webgpu_animation::rendering::{OffscreenRenderer, RenderStats};
-use codebrix_webgpu_animation::text::FontRegistry;
+use codebrix_webgpu_animation::rendering::{OffscreenRenderer, RenderStats, TextBackdrop};
+use codebrix_webgpu_animation::text::{FontRegistry, TextRendering};
 
 use super::input_bridge::InputBridge;
 use super::layer_view::{LayerView, ViewState};
@@ -15,6 +15,10 @@ use super::plot_layer_motion::LayerMotion;
 use super::overlay::{draw_default_tracker, draw_default_zoom_rectangle, OverlayContext, TrackerLook, ZoomRectangleLook};
 use crate::rendering::{FontTextMeasurer, RenderContext, WebGpuRenderContext};
 use crate::{CursorType, EdgeRenderingMode, PlotController, PlotterColors, PlotterInputGesture, PlotterMouseButton, PlotterRect, RedrawToken, ScreenPoint, SharedPlotModel, TrackerHitResult};
+
+/// The texts a scene drew, each with the rendering it was handed to its scene with (tests).
+#[cfg(test)]
+pub(crate) type DrawnTexts = Vec<crate::rendering::DrawnText>;
 
 /// The application's tracker callback: the tracker's hit when it shows or moves, `None` when it
 /// hides (the value an application builds an HTML tooltip of its own from).
@@ -74,6 +78,8 @@ struct Inner {
     last_render_stats: Option<RenderStats>,
     /// The plot animations' frame time, driven clock and reduced-motion setting.
     motion: LayerMotion,
+    /// How the plot's and the overlay's text is drawn (coverage text by default).
+    text_rendering: TextRendering,
 }
 
 /// A layer for the codebrix-webgpu canvas host that draws a [`SharedPlotModel`] into a rectangle
@@ -106,6 +112,14 @@ struct Inner {
 /// quarters of a canvas hold about one canvas of targets, not four. A layer that fills its canvas
 /// keeps canvas-sized targets (drawn exactly as before). The pixels drawn - the clears and the final
 /// step onto the canvas - follow each plot's drawing either way.
+///
+/// TEXT: drawn as COVERAGE TEXT by default - crisp glyph masks on whole device pixels with the
+/// weight of a browser's text, the renderer finding what lies behind each text itself (the
+/// model's background, which the layer fills into its scene, or a box under the text; else the
+/// canvas's backdrop, which both of the layer's renderers are told each frame: the page through a
+/// transparent canvas, or an opaque canvas's clear colour). One setting goes back to glyph
+/// outlines: [`set_text_rendering`](PlotLayer::set_text_rendering)`(TextRendering::Outlines)`
+/// (`PlotCanvas { text_rendering, .. }`). The tracker's text follows the same setting.
 ///
 /// KEYBOARD: a layer that fills its canvas has the keyboard from the start (while the canvas has
 /// the focus); a layer given an [`area`](PlotLayer::set_area) of its own before any press - one of
@@ -208,6 +222,7 @@ impl PlotLayer {
             last_plot_error: None,
             last_render_stats: None,
             motion: LayerMotion::default(),
+            text_rendering: TextRendering::COVERAGE,
         };
         let inner = Rc::new(RefCell::new(inner));
         let owner = Rc::new(LayerOwner { inner: Rc::downgrade(&inner) });
@@ -395,6 +410,33 @@ impl PlotLayer {
     /// Whether the plot leaves the plain wheel to the page.
     pub fn leaves_wheel_to_page(&self) -> bool {
         self.inner.borrow().leave_wheel_to_page
+    }
+
+    /// How the plot's text - and the tracker's - is drawn (no C# counterpart): `TextRendering::COVERAGE`
+    /// (THE DEFAULT; coverage text, the renderer finding the colour behind each text itself),
+    /// `TextRendering::Outlines` (the glyph outlines filled by the vector renderer, as every
+    /// shape), or coverage text for one background of the application's choice
+    /// (`TextRendering::Coverage(CoverageBackground::Color(..))`).
+    /// The rules: [`WebGpuRenderContext::set_text_rendering`]. Layout is the same either way. A
+    /// change builds the scene again at the next frame (and asks for that frame).
+    pub fn set_text_rendering(&self, rendering: TextRendering) {
+        let changed = {
+            let mut inner = self.inner.borrow_mut();
+            let changed = inner.text_rendering != rendering;
+            if changed {
+                inner.text_rendering = rendering;
+                inner.rebuild_requested = true;
+            }
+            changed
+        };
+        if changed {
+            self.request_redraw();
+        }
+    }
+
+    /// How the plot's text is drawn (see [`set_text_rendering`](PlotLayer::set_text_rendering)).
+    pub fn text_rendering(&self) -> TextRendering {
+        self.inner.borrow().text_rendering
     }
 
     /// The tracker's look (`None`: [`draw_default_tracker`]).
@@ -693,7 +735,10 @@ impl PlotLayer {
             inner.canvas_css = (css_width, css_height);
             let area = client_area_of(inner);
             let changed = inner.built_for != Some((area, ratio)) || inner.rebuild_requested || inner.model.is_invalidated();
-            let plot = if changed { inner.plot.take() } else { None };
+            let mut plot = if changed { inner.plot.take() } else { None };
+            if let Some(plot) = plot.as_mut() {
+                plot.set_text_rendering(inner.text_rendering);
+            }
             (area, changed, plot, inner.model.clone())
         };
         let (area, changed, plot, model) = plan;
@@ -735,11 +780,13 @@ impl PlotLayer {
             if !plot_changed && !inner.view.overlay_changed {
                 return;
             }
-            let Some(overlay) = inner.overlay.take() else { return };
+            let Some(mut overlay) = inner.overlay.take() else { return };
             inner.view.overlay_changed = false;
+            // The overlay's text as the plot's.
+            overlay.set_text_rendering(inner.text_rendering);
+            overlay.begin(ratio);
             (overlay, inner.view.tracker.clone(), inner.view.zoom_rectangle, inner.tracker_look.clone(), inner.zoom_rectangle_look.clone(), inner.model.clone())
         };
-        overlay.begin(ratio);
         let drawn = if tracker.is_none() && zoom_rectangle.is_none() {
             false
         } else {
@@ -798,6 +845,14 @@ impl PlotLayer {
         (inner.plot.as_ref().map(|p| p.stats()).unwrap_or_default(), inner.overlay.as_ref().map(|o| o.stats()).unwrap_or_default())
     }
 
+    /// The texts the plot's and the overlay's scenes drew at their last build, with the rendering
+    /// each was handed to its scene with (tests).
+    #[cfg(test)]
+    pub(crate) fn drawn_texts(&self) -> (DrawnTexts, DrawnTexts) {
+        let inner = self.inner.borrow();
+        (inner.plot.as_ref().map(|p| p.drawn_texts().to_vec()).unwrap_or_default(), inner.overlay.as_ref().map(|o| o.drawn_texts().to_vec()).unwrap_or_default())
+    }
+
     /// The clips the overlay's scene left open at its last build (tests: always 0).
     #[cfg(test)]
     pub(crate) fn overlay_clip_depth(&self) -> usize {
@@ -824,11 +879,15 @@ impl PlotLayer {
         let inner = &mut *guard;
         let (context, target_format) = (frame.context, frame.target.format);
         let content_sized = inner.area.is_some();
+        // What lies under the layer where it leaves the canvas's texture transparent, for coverage text with the
+        // automatic background: the page through a transparent canvas, or the canvas's opaque clear colour.
+        let backdrop = TextBackdrop::of_canvas_frame(frame);
         if let Some(plot) = &inner.plot {
             let plot_renderer = inner.plot_renderer.get_or_insert_with(|| OffscreenRenderer::new(context, target_format));
             // A plot on a part of the canvas: the renderer's internal targets (4x colour + stencil per nesting
             // level) follow the plot's drawing instead of covering the whole canvas.
             plot_renderer.set_content_sized_targets(content_sized);
+            plot_renderer.set_text_backdrop(backdrop);
             inner.last_render_stats = Some(plot_renderer.render(frame.context, frame.encoder, frame.view, info.width, info.height, plot.scene()));
         }
         if let Some(overlay) = inner.overlay.as_ref().filter(|o| !o.scene().is_empty()) {
@@ -838,6 +897,9 @@ impl PlotLayer {
                 r.set_content_sized_targets(true);
                 r
             });
+            // The tracker's text over its own box (nearly opaque: a background the renderer takes); elsewhere over
+            // the canvas's backdrop.
+            overlay_renderer.set_text_backdrop(backdrop);
             overlay_renderer.render(frame.context, frame.encoder, frame.view, info.width, info.height, overlay.scene());
         }
         inner.stats.frames_drawn += 1;

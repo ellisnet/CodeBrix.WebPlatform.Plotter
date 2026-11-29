@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>PlotterDemo.Station</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!--
+      ONE version for every CodeBrix.WebPlatform package, the same as in the backend's and the build program's project
+      files. FOR NOW an UNPUBLISHED version from a local folder of packages (see MAINTAINER-README.txt, THE PACKAGES);
+      it moves to the published version before the sample is released.
+    -->
+    <WebPlatformPackageVersion>1.0.333.404</WebPlatformPackageVersion>
+  </PropertyGroup>
+
+  <!--
+    The sample's simulated weather station: the backend's own application data (its wire types and a deterministic
+    generator), which the backend sends to the frontend like any data - by a request and a SignalR stream. Nothing here
+    knows about plots. No ASP.NET: only the platform's Core package, for the contract attributes ([WireRequired]).
+  -->
+  <ItemGroup>
+    <PackageReference Include="CodeBrix.WebPlatform.Core.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+
+</Project>

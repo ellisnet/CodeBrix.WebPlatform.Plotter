@@ -1,0 +1,51 @@
+================================================================================
+THIRD-PARTY NOTICES: the fonts of the PlotterDemo sample
+================================================================================
+
+What this file covers: the fonts the sample carries in
+backend/PlotterDemo.Assets/Fonts/, which the PlotterDemo.Assets project embeds
+in its assembly and the backend serves unchanged (the frontend reads and
+shapes them in the browser and draws every plot's text in them). The sample is
+never packed. The notices of what the frontend application compiles in (the
+platform's crates and those of the WebGpu, Animation and Plotter packages) are
+written by the build program into the built frontend's THIRD-PARTY-NOTICES.txt.
+
+Each font family's own licence file sits beside its fonts. Both fonts are
+licensed under the SIL Open Font License, Version 1.1 (allowed in the sample
+and the tests only, never inside a package).
+
+
+--------------------------------------------------------------------------------
+Roboto Regular and Roboto Bold - Copyright 2011 The Roboto Project Authors
+--------------------------------------------------------------------------------
+
+  What:     the font of every plot's text: "Roboto" (regular) and "Roboto Bold"
+            (weights of 600 and more: the titles), the fonts the reference
+            pictures are drawn with.
+  Source:   https://github.com/googlefonts/roboto-classic (as its OFL.txt
+            says).
+  Licence:  SIL Open Font License, Version 1.1.
+            backend/PlotterDemo.Assets/Fonts/roboto/OFL.txt
+  Files:    backend/PlotterDemo.Assets/Fonts/roboto/: Roboto-Regular.ttf,
+            Roboto-Bold.ttf.
+  Copied:   byte for byte, the fonts and their OFL.txt, from the
+            CodeBrix.Platform.Fonts.Roboto repository (the family's Roboto),
+            where they are src/CodeBrix.Platform.Fonts.Roboto/Fonts/
+            Roboto-Regular.ttf, .../Roboto-Bold.ttf and OFL.txt at the
+            repository root.
+
+
+--------------------------------------------------------------------------------
+Open Sans Regular - Copyright 2020 The Open Sans Project Authors
+--------------------------------------------------------------------------------
+
+  What:     a second family ("Open Sans") for plots that name it.
+  Source:   https://github.com/googlefonts/opensans (as its OFL.txt says),
+            with the Reserved Font Name "Open Sans".
+  Licence:  SIL Open Font License, Version 1.1.
+            backend/PlotterDemo.Assets/Fonts/open-sans/OFL.txt
+  Files:    backend/PlotterDemo.Assets/Fonts/open-sans/: OpenSans-Regular.ttf.
+  Copied:   byte for byte, the font and its OFL.txt, from the
+            CodeBrix.Platform.Fonts.OpenSans repository (the family's Open
+            Sans), where they are src/CodeBrix.Platform.Fonts.OpenSans/Fonts/
+            OpenSans-Regular.ttf and OFL.txt at the repository root.

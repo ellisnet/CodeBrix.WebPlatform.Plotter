@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CodeBrix.WebPlatform.Plotter\CodeBrix.WebPlatform.Plotter.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="SilverAssertions.ApacheLicenseForever" Version="1.0.320.258" />
+  </ItemGroup>
+
+  <!--
+    THE REAL-MATERIALIZE TESTS (Materialize/): they run the platform's PlatformFrontend.MaterializeAsync
+    on a small frontend with this package's bundle registered (and, through it, the bundles of the
+    Animation and WebGpu packages, whose archives are copied beside the test assembly by their
+    packages). FrontendBuilder is referenced at the exact version of
+    the Core package the library pins (FamilyVersions.props); its buildTransitive targets copy the
+    platform's crates archive beside the test assembly (frontend-crates/), as in a build program, and
+    its assembly carries the platform's shared crate, which Materialize writes into the frontend. The
+    fixture backend (CodeBrix.WebPlatform.Plotter.Tests.SampleBackend) is built with this project and
+    found beside it.
+  -->
+  <Import Project="..\..\src\CodeBrix.WebPlatform.Plotter\FamilyVersions.props" />
+
+  <ItemGroup>
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.ApacheLicenseForever" Version="$(CodeBrixWebPlatformVersion)" />
+    <ProjectReference Include="..\CodeBrix.WebPlatform.Plotter.Tests.SampleBackend\CodeBrix.WebPlatform.Plotter.Tests.SampleBackend.csproj" />
+  </ItemGroup>
+
+  <!--
+    Beside the test assembly: the first-party crate's Cargo.toml (its name and version, which the
+    archive tests read and the test frontend names), and the test frontend's main.rs.
+  -->
+  <ItemGroup>
+    <None Include="..\..\src\CodeBrix.WebPlatform.Plotter\Rust\codebrix-plotter\Cargo.toml"
+          Link="codebrix-plotter\Cargo.toml"
+          CopyToOutputDirectory="PreserveNewest"
+          Visible="false" />
+    <None Update="Materialize\frontend-main.rs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The test font (Roboto, with its OFL licence file beside it, both from the
+    CodeBrix.Platform.Fonts.Roboto repository), copied beside the test assembly: the host-text test
+    of Materialize/ registers its bytes in the Animation crate's FontRegistry. A test file only:
+    it is in no package.
+  -->
+  <ItemGroup>
+    <None Update="Fonts\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

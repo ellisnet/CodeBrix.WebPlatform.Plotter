@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!--
+      The built frontend application is build output in frontend-built/ (written by the build program; it ignores
+      itself in git), which the Backend package serves and carries into the build and publish output. The SDK's
+      static-web-assets layer is switched off so that a development or test host serves exactly that folder.
+    -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <RootNamespace>PlotterDemo.Api</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!--
+      ONE version for every CodeBrix.WebPlatform package, the same as in the build program's project file
+      (build/PlotterDemo.BuildFrontend). FOR NOW an UNPUBLISHED version from a local folder of packages (see
+      MAINTAINER-README.txt, THE PACKAGES); it moves to the published version before the sample is released.
+    -->
+    <WebPlatformPackageVersion>1.0.333.404</WebPlatformPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The platform's backend library; it brings CodeBrix.WebPlatform.Core with it. Nothing on the backend knows plots. -->
+    <PackageReference Include="CodeBrix.WebPlatform.Backend.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The sample's fonts (PlotterDemo.Assets), which FontsController serves. -->
+    <ProjectReference Include="..\PlotterDemo.Assets\PlotterDemo.Assets.csproj" />
+    <!-- The simulated weather station (PlotterDemo.Station): its wire types and readings, which StationController and StationHub send. -->
+    <ProjectReference Include="..\PlotterDemo.Station\PlotterDemo.Station.csproj" />
+  </ItemGroup>
+
+</Project>

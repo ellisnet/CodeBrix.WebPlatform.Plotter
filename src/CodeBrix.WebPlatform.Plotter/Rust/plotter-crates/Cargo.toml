@@ -1,0 +1,34 @@
+# THE PLOTTER CRATE SET. This manifest is never built into anything: it names the third-party
+# crates the first-party crate codebrix-plotter uses that NO package it depends on provides, so
+# that the vendor folder ../vendor holds exactly those. Its Cargo.lock beside it fixes their
+# versions.
+#
+# THE MASTER-COPY RULE: every crate a package this one depends on provides - the platform, the
+# WebGpu package and the Animation package (the chain Plotter -> Animation -> WebGpu -> the
+# platform) - is taken from THAT package's crates (its MASTER), never from crates.io, and this
+# package does NOT carry a copy of it: the bundles it builds on bring those crates to a frontend
+# (PlotterCrates.Register() registers them first). The crates codebrix-plotter takes from them
+# (png, the WebGpu package's; time and the browser binding crates, the platform's; kurbo and
+# peniko through the Animation crate's re-exports) are named, at the masters' exact versions, by
+# its own manifest, never here. Only a crate no upstream package provides is vendored here (the
+# owner approves a new crate first). `LibraryChecker revendor` does it (`revendor --plan` first).
+#
+# NAMES ONLY THIRD-PARTY CRATES: the first-party crates codebrix-plotter builds on are named by
+# its own manifest, never here.
+#
+# Repository-only (not in the package).
+[package]
+name = "codebrix-webplatform-plotter-crates"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The crate set of the CodeBrix.WebPlatform.Plotter package: the third-party crates only it carries."
+license = "Apache-2.0"
+
+[dependencies]
+# The perceptual colour maps of PlotterPalettes (Viridis, Inferno, Magma, Plasma, Cividis, and
+# Turbo, the ColorBrewer sets and more beyond them): approved by the owner by name, at 1.0.16.
+# Apache-2.0, with a NOTICE file carrying the d3-scale-chromatic (BSD-3-Clause) and ColorBrewer
+# (Apache-2.0) notices, which the generated notices reproduce. No dependencies; its default
+# feature (std). ../vendoring/colorous/UPGRADE-README.txt.
+colorous = "=1.0.16"

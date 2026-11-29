@@ -1,0 +1,38 @@
+================================================================================
+THIRD-PARTY NOTICES: the crates that the CodeBrix.WebPlatform.Plotter package
+brings to an application's WebAssembly file
+================================================================================
+
+This file covers the Plotter package's crate bundle: the third-party Rust
+crates ONLY this package carries, which the platform's frontend build is to
+write into the application's frontend beside the platform's own crates and
+those of the packages the Plotter crate builds on. There is ONE: colorous, the
+perceptual colour maps of the plot palettes, taken from crates.io exactly as
+published. Every other crate the Plotter crate uses comes through the bundles
+of the packages it depends on - the Animation package, the WebGpu package and
+the platform (png, time, the drawing, text and browser binding crates) - whose
+notices cover them (AnimationCrates.ReadNotices, WebGpuCrates.ReadNotices,
+PlatformCrates.ReadNotices). Parts 1 and 2 below list what this package itself
+carries.
+
+Each third-party component stays under its own license; none is relicensed.
+Where a crate offers a choice of licenses ("MIT OR Apache-2.0"), the entry
+says which one is used.
+
+The crate bundle also holds codebrix-plotter, the first-party crate of the
+CodeBrix.WebPlatform.Plotter repository (the plot model, its rendering and its
+interaction). It is covered by that repository's own LICENSE (Apache-2.0) and
+is not third-party, so it is not listed below.
+
+THE COLOUR MAPS: colorous (Apache-2.0, David Tolnay) - colour schemes ported
+from d3-scale-chromatic - with its default feature (std) and no dependencies.
+Its NOTICE file, reproduced in full below as the Apache License asks (Section
+4(d); license text [T0002]), carries the notices of the two projects its
+schemes come from: d3-scale-chromatic (BSD-3-Clause, Copyright 2010-2018 Mike
+Bostock) and the ColorBrewer colour schemes (Apache-2.0, Copyright (c) 2002
+Cynthia Brewer, Mark Harrower, and The Pennsylvania State University). The
+Apache License 2.0 text is [T0001].
+
+An application that serves its site should serve this text with it, beside
+the platform's notices, the notices of the packages the Plotter crate builds
+on, and its own.

@@ -1,0 +1,91 @@
+# codebrix-plotter: the first-party crate of the CodeBrix.WebPlatform.Plotter package. It is NOT
+# published on crates.io: the package carries it in its crate archive, in vendored form, and the
+# platform's frontend build writes it into the application's vendor folder. A frontend names it
+# like any crate:
+#     codebrix-plotter = "0.1"
+#
+# Charts, graphs and plots drawn through WebGPU: a plot model of axes, series, annotations and
+# legends; rendering through one render-context trait; a controller with gestures and commands
+# (pan, zoom, tracker, reset); hit-testing and selection.
+#
+# THREE PARTS:
+#   - the browser-free core (every module but `rendering` and `browser`): plain Rust, built and
+#     tested on the host (`cargo test`);
+#   - `rendering`, the GPU side: the render context over the Animation crate's VectorScene and the
+#     offscreen PNG route. It builds on the host too (the Animation and WebGpu crates do), so its
+#     text measuring and scene building are host-tested;
+#   - `browser` (src/browser/), compiled for wasm32 only: the PlotCanvas component, the layer, the
+#     canvas input, the cursor, the clipboard and downloads.
+#
+# EVERY DEPENDENCY IS AN EXACT VERSION that a package this one depends on carries (the MASTER
+# copies), or that this package's own crate set carries: codebrix-webgpu-animation is the
+# Animation package's first-party crate (drawing, text, the low-level VectorScene; it re-exports
+# kurbo and peniko), codebrix-webgpu the WebGpu package's (the canvas host, wgpu through its
+# re-export, the PNG decoder), codebrix-webplatform-types the platform's browser-free crate (at the
+# version the FrontendBuilder of the Core pin carries). png (the PNG encoder of the PNG output) is
+# the WebGpu package's crate; time (dates and time spans; the `formatting` feature only: the date
+# axis writes its labels through format descriptions the crate builds itself) and the browser
+# binding crates are the platform's; colorous (the perceptual colour maps) is THIS package's own
+# crate (../plotter-crates names it, ../vendor carries it). Nothing turns on web-sys's unstable
+# switch: the clipboard declarations (Navigator, Clipboard) are released in the platform's web-sys.
+#
+# THE HOST BUILD (`cargo test`) compiles the core and `rendering` with the Animation and WebGpu
+# crates and their host trees. Cargo still RESOLVES the wasm32-only dependencies for a host build
+# (a lock file covers every target), so the crate is built against a materialized frontend's vendor
+# folder: MAINTAINER-README.txt (BUILDING, TESTING) gives the commands.
+#
+# Change `version` whenever the crate's content changes in a release of the package: cargo treats
+# a name and version from a vendor folder as unchanging.
+[package]
+name = "codebrix-plotter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Charts, graphs and plots for CodeBrix.WebPlatform frontends, drawn through WebGPU: a plot model of axes, series, annotations and legends, its rendering, a controller with gestures and commands for pan, zoom and the tracker, hit-testing and selection."
+license = "Apache-2.0"
+repository = "https://github.com/ellisnet/CodeBrix.WebPlatform.Plotter"
+
+[dependencies]
+# Drawing (VectorScene, strokes, fills, clips, pictures), text (FontRegistry, measure_text) and
+# the curve and brush vocabulary (kurbo, peniko re-exported): the Animation package's crate.
+codebrix-webgpu-animation = "=1.10.4"
+# The canvas host, the GPU context and wgpu (re-exported): the WebGpu package's crate.
+codebrix-webgpu = "=1.10.0"
+# The platform's browser-free shared crate, at the version the FrontendBuilder carries.
+codebrix-webplatform-types = "=1.1.0"
+# The perceptual colour maps (Viridis, Inferno, Magma, Plasma, Cividis and more): this package's
+# own crate. No dependencies; default features (std).
+colorous = "=1.0.16"
+# The PNG encoder of the PNG output: the WebGpu package's crate, default features.
+png = "=0.18.1"
+# Dates and time spans of the date and time-span axes: the platform's crate. Default features
+# (std) and `formatting` only.
+time = { version = "=0.3.55", features = ["formatting"] }
+
+# The browser module (src/browser/), wasm32 only: the PlotCanvas component through dioxus (the
+# platform's, with codebrix-webgpu's features); web-sys for the canvas element's style (the
+# cursor), the clipboard (Navigator, Clipboard - released declarations, named by their cargo
+# features, never by a build switch), downloads (Blob, Url, the anchor element), the console and
+# the visitor's reduced-motion setting (MediaQueryList, for the plot animations); the promise of
+# the clipboard through wasm-bindgen-futures and js-sys. Features add no crates.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+dioxus = { version = "=0.7.10", default-features = false, features = ["macro", "html", "signals", "hooks", "mounted"] }
+web-sys = { version = "=0.3.107", features = [
+    "Blob",
+    "BlobPropertyBag",
+    "Clipboard",
+    "console",
+    "CssStyleDeclaration",
+    "Document",
+    "Element",
+    "HtmlAnchorElement",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "MediaQueryList",
+    "Navigator",
+    "Url",
+    "Window",
+] }
+js-sys = "=0.3.107"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "=0.4.80"

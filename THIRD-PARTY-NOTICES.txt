@@ -1,0 +1,75 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+
+CodeBrix.WebPlatform.Plotter brings charts, graphs and plots, drawn through
+WebGPU, to the browser frontends of CodeBrix.WebPlatform applications: its
+package carries the first-party Rust crate codebrix-plotter and the
+third-party Rust crate of its crate set in one archive, with the generated
+notices of that crate. CodeBrix.WebPlatform.Plotter does not incorporate any
+third-party source code into its own assembly.
+
+Jeremy Ellis and contributors license the CodeBrix.WebPlatform.Plotter
+project to you under the terms set forth in the LICENSE file, which is located
+at the root of this repository. The LICENSE covers the code and the material
+written for the project, including the first-party Rust crate
+codebrix-plotter; it does not cover the vendored third-party crate listed
+below, which stays under its own licence, or the fonts of sections 2 and 3.
+
+If you have any questions about any third-party code or services referenced
+here, or if you believe that any third-party code has been included in
+CodeBrix.WebPlatform.Plotter in error, please open a new issue at:
+https://github.com/ellisnet/CodeBrix.WebPlatform.Plotter/issues
+
+================================================================================
+
+1. The vendored Rust crate (carried in the package's crate archive)
+
+The package carries, in its crate archive tools/plotter-crates/plotter-crates.zip,
+and the repository in src/CodeBrix.WebPlatform.Plotter/Rust/vendor, the one
+Rust crate of its crate set that no package it depends on provides:
+  - colorous (Apache-2.0, David Tolnay), the perceptual colour maps of the
+    plot palettes, exactly as crates.io published it. Its NOTICE file carries
+    the notices of d3-scale-chromatic (BSD-3-Clause, Copyright 2010-2018 Mike
+    Bostock) and of the ColorBrewer colour schemes (Apache-2.0, Copyright (c)
+    2002 Cynthia Brewer, Mark Harrower, and The Pennsylvania State
+    University); the generated notices reproduce it in full.
+Every other crate codebrix-plotter builds on reaches a frontend through the
+bundles of the packages it depends on (CodeBrix.WebPlatform.WebGpu.Animation,
+CodeBrix.WebPlatform.WebGpu and the CodeBrix.WebPlatform platform), whose own
+notices cover them.
+The crate's entry - version, checksum, the licence it is used under and the
+full licence and NOTICE texts, and whether it is compiled into an
+application's WebAssembly file - is in the generated notices that travel with
+the crates:
+src/CodeBrix.WebPlatform.Plotter/Rust/notices/THIRD-PARTY-NOTICES-PlotterCrates.txt
+(in the package: tools/plotter-crates/THIRD-PARTY-NOTICES-PlotterCrates.txt;
+a build program reads it with PlotterCrates.ReadNotices()).
+
+================================================================================
+
+2. The test font (in the repository only; in no package)
+
+tests/CodeBrix.WebPlatform.Plotter.Tests/Fonts/Roboto/Roboto.ttf, with its
+licence file OFL.txt beside it, both taken unchanged from the
+CodeBrix.Platform.Fonts.Roboto repository: Roboto, Copyright 2011 The Roboto
+Project Authors (https://github.com/googlefonts/roboto-classic), under the SIL
+Open Font License, Version 1.1 (the full text is OFL.txt). The tests use it to
+measure text; it is not in the package and not in any crate archive.
+
+================================================================================
+
+3. The fonts of the sample (in the repository only; in no package)
+
+samples/PlotterDemo/backend/PlotterDemo.Assets/Fonts/: Roboto Regular and
+Roboto Bold (Copyright 2011 The Roboto Project Authors), beside the Roboto
+OFL.txt, and Open Sans Regular (Copyright 2020 The Open Sans Project Authors,
+Reserved Font Name "Open Sans"), beside its OFL.txt - unchanged, each family
+with its original licence file, taken from the CodeBrix.Platform.Fonts.Roboto
+and CodeBrix.Platform.Fonts.OpenSans repositories. License: SIL Open Font
+License, Version 1.1 (the text is in each OFL.txt). The sample's own
+THIRD-PARTY-NOTICES.txt records them in full. OFL fonts are allowed in this
+repository's tests and sample only; no package and no crate archive carries
+them.
+
+================================================================================
+
+END OF THIRD-PARTY SOFTWARE NOTICES AND INFORMATION

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="MAINTAINER-README.txt" />
+    <File Path="THIRD-PARTY-NOTICES.txt" />
+  </Folder>
+  <Folder Name="/Build/">
+    <Project Path="build/PlotterDemo.BuildFrontend/PlotterDemo.BuildFrontend.csproj" />
+  </Folder>
+  <Project Path="backend/PlotterDemo.Api/PlotterDemo.Api.csproj" />
+  <Project Path="backend/PlotterDemo.Assets/PlotterDemo.Assets.csproj" />
+  <Project Path="backend/PlotterDemo.Station/PlotterDemo.Station.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="tests/PlotterDemo.Assets.Tests/PlotterDemo.Assets.Tests.csproj" />
+    <Project Path="tests/PlotterDemo.Station.Tests/PlotterDemo.Station.Tests.csproj" />
+  </Folder>
+</Solution>

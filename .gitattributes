@@ -1,0 +1,41 @@
+# Line endings: LF, everywhere, on every platform.
+#
+# These rules stop a checkout from changing the committed LF files
+# (core.autocrlf=true on Windows would expand LF to CRLF). The vendored crate
+# folders record a checksum for every file, and cargo refuses to build from a
+# crate whose files no longer match, so a checkout that rewrote line endings
+# would break every vendored build.
+* text=auto eol=lf
+
+# Never touched. A binary file with newline translation applied to it is
+# silently corrupt, so these are declared rather than left to git's heuristic.
+*.png    binary
+*.nupkg  binary
+*.dylib  binary
+*.so     binary
+*.dll    binary
+*.pdb    binary
+*.xz     binary
+*.gz     binary
+*.zip    binary
+*.crate  binary
+*.wasm   binary
+*.a      binary
+*.lib    binary
+*.o      binary
+*.ico    binary
+*.jpg    binary
+*.gif    binary
+*.ttf    binary
+*.woff   binary
+*.woff2  binary
+
+# Font licence files are kept byte for byte as the CodeBrix.Platform.Fonts.* repositories hold
+# them (the Roboto OFL.txt has CRLF line endings there): never normalised.
+OFL.txt  -text
+
+# The vendored crate folders are byte-for-byte copies of their masters (the crates of the packages
+# this repository's package depends on) or of what crates.io published; every vendored file has a
+# recorded checksum. Git must not normalise their line endings (some upstream files may be CRLF)
+# or cargo will refuse to build from them.
+src/CodeBrix.WebPlatform.Plotter/Rust/vendor/**   -text

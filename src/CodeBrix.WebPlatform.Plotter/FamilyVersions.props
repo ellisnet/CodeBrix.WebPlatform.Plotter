@@ -23,8 +23,8 @@
     variable). There is no nuget.config and no feed folder in the repository.
   -->
   <PropertyGroup>
-    <CodeBrixWebPlatformVersion>1.0.333.404</CodeBrixWebPlatformVersion>
-    <CodeBrixWebPlatformWebGpuVersion>1.0.333.1244</CodeBrixWebPlatformWebGpuVersion>
+    <CodeBrixWebPlatformVersion>1.0.340.542</CodeBrixWebPlatformVersion>
+    <CodeBrixWebPlatformWebGpuVersion>1.0.340.1091</CodeBrixWebPlatformWebGpuVersion>
   </PropertyGroup>
 
 </Project>

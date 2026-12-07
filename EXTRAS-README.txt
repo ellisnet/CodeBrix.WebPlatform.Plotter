@@ -91,6 +91,9 @@ the backend libraries' tests. Its pages:
   - the live page: simulated signals streamed into a rolling window, the
     decimator on or off, pause by the canvas clock, a read-out of what a frame
     costs, and a benchmark of frame time against point count;
+  - the text-rendering page (/text): the library's two ways of drawing text
+    (glyph outlines and the default coverage text) side by side, with the
+    browser's own text in the same font beneath them;
   - the self-test (/self-test), which drives all of it in a browser and writes
     "DONE n passed, m failed" into the page's title.
 

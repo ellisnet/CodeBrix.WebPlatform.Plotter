@@ -72,8 +72,8 @@ pub fn comparison_model(size: f64) -> PlotModel {
         m.series.push(s);
     }
     let mut legend = Legend::new(LegendPosition::TopRight, LegendPlacement::Inside);
-    legend.legend.legend_background = PlotterColor::from_argb(230, 255, 255, 255);
-    legend.legend.legend_border = PlotterColors::LIGHT_GRAY;
+    legend.legend_background = PlotterColor::from_argb(230, 255, 255, 255);
+    legend.legend_border = PlotterColors::LIGHT_GRAY;
     m.legends.push(legend);
     m.annotations.push(TextAnnotation::new(ANNOTATION, DataPoint::new(std::f64::consts::FRAC_PI_2, 1.0)));
     as_in_the_catalogue(m)

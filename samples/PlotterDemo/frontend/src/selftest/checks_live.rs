@@ -199,7 +199,7 @@ pub async fn run(report: &mut Report, fonts: codebrix_webgpu_animation::text::Fo
 
     // The benchmark.
     h.set_paused(true);
-    let full = web::query_value("bench").as_deref() == Some("full");
+    let full = codebrix_webplatform::browser::opened_query_value("bench").as_deref() == Some("full");
     let matrix = if full { bench::full_matrix() } else { bench::quick_matrix() };
     let gpu = h.gpu.borrow().clone();
     let Some(gpu) = gpu else {

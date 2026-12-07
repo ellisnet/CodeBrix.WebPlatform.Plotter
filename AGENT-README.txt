@@ -198,6 +198,12 @@ OpenType files it downloaded itself (from its backend, with the platform's gener
 example). The crate never fetches a font and never uses a system font, and there is no fallback
 font.
 
+WHICH FONTS is the application's choice: it may supply and use fonts of its own (any font whose
+licence lets it ship them), carrying each font file with its licence file and naming it in its own
+notices. The package ships no font. The examples here name Roboto and Open Sans, the fonts of the
+CodeBrix.Platform.Fonts.Roboto and CodeBrix.Platform.Fonts.OpenSans packages, which the PlotterDemo
+sample carries.
+
     use codebrix_webgpu_animation::text::FontRegistry;
 
     /// Fetches the font files (the application's own call: its backend, its generated client ...) and
@@ -556,7 +562,7 @@ All axis types are in `codebrix_plotter::axes` and implement the trait `Axis`; e
                                Months | Years), calendar_week_rule (FirstFourDayWeek),
                                first_day_of_week (Monday), date_time_precision (1 ms), time_zone
                                (Option<time::UtcOffset>: a FIXED offset; moves labels, not ticks);
-                               with_interval(position, interval, format)
+                               new(position), with_interval(position, interval, format)
     TimeSpanAxis               values are SECONDS; to_double(Duration), to_time_span(v),
                                format_span(v, format)
     AngleAxis, AngleAxisFullPlotArea           polar: start_angle (0), end_angle (360), and the
@@ -1384,8 +1390,9 @@ hold: a cheap handle (clones are the SAME model) around a RefCell<PlotModel>.
                                model.update(..) once before it draws, for any number of calls.
     is_invalidated(), take_invalidation(), update_if_invalidated() (what a view of your own calls
     before it draws), add_redraw_request / remove_redraw_request (RedrawToken: several views of
-    one model), ptr_eq(a, b); `==` compares by identity too (PartialEq = ptr_eq), so a handle is a
-    Dioxus component property: `#[component] fn Chart(model: SharedPlotModel) -> Element`
+    one model), redraw_request_count() (one per view that shows the model), ptr_eq(a, b); `==`
+    compares by identity too (PartialEq = ptr_eq), so a handle is a Dioxus component property:
+    `#[component] fn Chart(model: SharedPlotModel) -> Element`
 
     pub fn add_point(shared: &SharedPlotModel, x: f64, y: f64) {
         shared.update(|m| {
@@ -1495,6 +1502,8 @@ package behind it - give the canvas `transparent: true` and order the layers in 
     overlays_built, inputs, inputs_handled), scene_stats(), last_render_stats() (the Animation
     renderer's RenderStats for the plot's scene at the last frame drawn: draws, culled, cache hits
     and misses, vertices, passes, CPU time; None before the first frame), last_plot_error(),
+    uses_content_sized_targets() (true for a layer with an area of its own: its renderer sizes
+    its internal targets to the plot's drawing; one that fills the canvas uses canvas-sized ones),
     canvas_settings() and keeps_button_from_browser(button) (for a canvas of your own, below),
     invalidate() (rebuild for a change the model does not know:
     fonts registered, a look changed), pointer_left() (call it from the element's pointerleave
@@ -1814,9 +1823,12 @@ model.element_mut(ElementRef) reaches it; model.clear_selection() clears every e
         Some(hit.element) // drawn in model.selection_color at the next render
     }
 
-  In a page: bind a command of your own to a click (a DelegatePlotCommand of
-  PlotterMouseDownEventArgs), call select_under with args.position inside model.update(..), and
-  invalidate_plot(false). The sample's custom-elements page does exactly that.
+  In a page: a command of your own (a DelegatePlotCommand of PlotterMouseDownEventArgs) bound to
+  the plain left click replaces the default left-drag pan (a gesture holds one command). To keep
+  the pan, the sample's custom-elements page selects from DOM handlers on a wrapper around the
+  PlotCanvas: onmousedown notes where the button went down, and onclick (a drag ends in a click
+  too) selects only when the pointer has not moved - the steps of select_under, inside
+  model.try_update(..) - then invalidate_plot(false).
 
 
 OUTPUT: PNG AND SVG
@@ -2377,7 +2389,7 @@ set_view_range; data_screen_range(), screen_length(), last_plot_area().
             defaults::update_transform(c, plot_area); // the ends, margins, screen length (linear)
             let (lo, hi) = (c.actual_minimum().max(0.0).sqrt(), c.actual_maximum().max(0.0).sqrt());
             let (da, db) = c.data_screen_range();
-            if hi > lo {
+            if hi > lo && db != da {
                 let scale = (db - da) / (hi - lo);
                 c.set_scale_and_offset(scale, lo - da / scale); // then this axis' own scale
             }
@@ -2388,7 +2400,8 @@ set_view_range; data_screen_range(), screen_length(), last_plot_area().
             (x.signum() * x.abs().sqrt() - self.axis.offset()) * self.axis.scale()
         }
         fn inverse_transform(&self, sx: f64) -> f64 {
-            let u = sx / self.axis.scale() + self.axis.offset();
+            let scale = self.axis.scale();
+            let u = if scale != 0.0 { sx / scale + self.axis.offset() } else { self.axis.offset() };
             u * u.abs()
         }
         // Ticks, labels, measuring, drawing, pan, zoom and reset: the trait's defaults, which call
@@ -3176,13 +3189,14 @@ BROWSERS: WHAT WAS AND WAS NOT RUN
   - LOOKS are judged by people beside the .NET reference pictures; no automated picture
     comparison exists.
   - NOT PROVEN IN A BROWSER: PlotCanvas's layers_below / layers_above (compiled only); a PlotLayer
-    on a canvas of your own with canvas_settings, handle_context_menu and handle_extra_button
-    (compiled only); the values of last_render_stats; offer_download's answer when the browser
-    refuses a download and the PNG readback's out-of-memory report; the layer drawing its kept
-    scene when a new scene cannot be built (host-tested only); a real touch cancel on a device;
-    the GPU memory a layer with its own area saves; panning or zooming the backend-data page's
-    plot while it streams; an SVG in text mode opened in a viewer that lacks the fonts. PNG export
-    runs only in a browser (the host build has no GPU backend), so it is tested there only.
+    on a canvas of your own with canvas_settings, handle_context_menu and handle_extra_button (the
+    sample's live page uses them; not confirmed in a browser); the values of last_render_stats;
+    offer_download's answer when the browser refuses a download and the PNG readback's
+    out-of-memory report; the layer drawing its kept scene when a new scene cannot be built
+    (host-tested only); a real touch cancel on a device; the GPU memory a layer with its own area
+    saves; panning or zooming the backend-data page's plot while it streams; an SVG in text mode
+    opened in a viewer that lacks the fonts. PNG export runs only in a browser (the host build has
+    no GPU backend), so it is tested there only.
     Coverage text: the edge colours where a crossing draw lies under the text, and the tracker's
     text (the in-layer checks are a legend entry and text on a model background); a real
     screen of pixel ratio 1.25 or 2 (pages were captured at ratio 2 by emulation only); the CPU

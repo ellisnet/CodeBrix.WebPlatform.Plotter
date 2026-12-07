@@ -1,5 +1,5 @@
 //! Catalogue group `axes-datetime`: date/time axes. A date's data value is `DateTimeAxis::to_double(date)` (days since
-//! 1899-12-30, as the .NET library's OLE Automation date); the dates are `time` crate values.
+//! 1899-12-30, the OLE Automation date); the dates are `time` crate values.
 
 use std::f64::consts::PI;
 

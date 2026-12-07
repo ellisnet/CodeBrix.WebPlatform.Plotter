@@ -1,4 +1,4 @@
-//! The animation page: the plot animations beyond the .NET library (`codebrix_plotter::animation`; opt-in, OFF by
+//! The animation page: the plotter's plot animations (`codebrix_plotter::animation`; opt-in, OFF by
 //! default) - EASED PAN, ZOOM AND RESET, DATA TRANSITIONS and ENTRANCE EFFECTS - on four plots, with the three kinds
 //! switched on and off, the curve chosen (duration, easing, stagger) and, on the last plot, the canvas clock in the
 //! page's hand: pause it and the plot holds still; step or seek it and the plot shows what playing to that time shows.

@@ -3,7 +3,7 @@ name = "plotterdemo"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "The frontend application of the PlotterDemo sample: the CodeBrix.WebPlatform plotter (codebrix-plotter) shown as a gallery of plots, one page per feature group, each plot named by its reference-catalogue id, an interaction page and a self-test, in Rust and Dioxus compiled to WebAssembly."
+description = "The frontend application of the PlotterDemo sample: the CodeBrix.WebPlatform plotter (codebrix-plotter) shown as a gallery of plots, one page per feature group, each plot named by its reference-catalogue id, with a backend-data page, a custom-elements page, PNG and SVG export, an interaction page, a live-signals page, an animation page, a text-rendering page and a self-test, in Rust and Dioxus compiled to WebAssembly."
 license = "Apache-2.0"
 
 [dependencies]
@@ -23,9 +23,10 @@ codebrix-webgpu-animation = "1.10"
 # Dates and times, at the version the platform's crate set carries (the one the plotter's date and time-span axes
 # take): the date gallery's data, and reading the station's RFC 3339 reading times (`parsing`).
 time = { version = "=0.3.55", features = ["parsing"] }
-# The browser bindings, at the versions the platform's crate set carries: the page's address (query switches), the
-# title the self-test writes its result into, timers, the wheel probe of the self-test, and the FontFace API that
-# makes the demo's font files web fonts of the page (the text-rendering page's browser-text strips).
+# The browser bindings, at the versions the platform's crate set carries: the page's address (the self-test's Back
+# button check), the page's elements, timers, the wheel probe of the self-test, and the FontFace API that makes the
+# demo's font files web fonts of the page (the text-rendering page's browser-text strips). The query the page was
+# opened with and its title come from the platform's shared crate.
 web-sys = { version = "=0.3.107", features = ["AddEventListenerOptions", "CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventInit", "EventTarget", "FontFace", "FontFaceSet", "HtmlCanvasElement", "HtmlElement", "KeyboardEvent", "KeyboardEventInit", "Location", "MouseEvent", "MouseEventInit", "Performance", "WheelEvent", "WheelEventInit", "Window", "console"] }
 js-sys = "=0.3.107"
 wasm-bindgen = "=0.2.130"

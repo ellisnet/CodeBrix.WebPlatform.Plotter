@@ -88,8 +88,14 @@ fn histogram_collect() -> PlotModel {
     let mut rng = Lcg(41);
     let samples: Vec<f64> = (0..1000).map(|_| 50.0 + 15.0 * rng.n()).collect();
     let options = BinningOptions::new(BinningOutlierMode::CountOutliers, BinningIntervalType::InclusiveLowerBound, BinningExtremeValueMode::IncludeExtremeValues);
-    // The helpers return a Result (C# throws): a failure leaves the histogram empty and the plot says nothing more.
-    let items = HistogramHelpers::create_uniform_bins(0.0, 100.0, 20).and_then(|bins| HistogramHelpers::collect(samples, bins, &options)).unwrap_or_default();
+    // The helpers return a Result: a failure leaves the histogram empty and its message in the plot's subtitle.
+    let items = match HistogramHelpers::create_uniform_bins(0.0, 100.0, 20).and_then(|bins| HistogramHelpers::collect(samples, bins, &options)) {
+        Ok(items) => items,
+        Err(error) => {
+            m.subtitle = format!("The histogram could not be made: {error}");
+            Vec::new()
+        }
+    };
     m.series.push(HistogramSeries {
         series: SeriesCommon { title: "Distribution".into(), ..HistogramSeries::default().series },
         fill_color: PlotterColors::STEEL_BLUE,

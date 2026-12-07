@@ -102,6 +102,9 @@ https://github.com/ellisnet/CodeBrix.WebPlatform.Plotter/tree/main/samples/Plott
 Additional sample code and usage examples are available in the `CodeBrix.WebPlatform.Plotter.Tests` project:
 https://github.com/ellisnet/CodeBrix.WebPlatform.Plotter/tree/main/tests/CodeBrix.WebPlatform.Plotter.Tests
 
+Blueprints - how-to recipes drawn from the PlotterDemo sample application, one file per topic, each with the code and the file it came from - start at `BLUEPRINTS-Index.md` in the repository:
+https://github.com/ellisnet/CodeBrix.WebPlatform.Plotter/blob/main/BLUEPRINTS-Index.md
+
 ## License
 
 CodeBrix.WebPlatform.Plotter is licensed under the Apache License 2.0 - see the

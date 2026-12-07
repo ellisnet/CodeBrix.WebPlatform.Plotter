@@ -1,6 +1,6 @@
 //! THE CUSTOM-ELEMENTS PAGE: a series, an axis and an annotation written in THIS APPLICATION against the plotter's
-//! public traits only - the proof that an application can extend the plotter the way the .NET library's custom
-//! series, axes and annotations do:
+//! public traits only - the proof that an application can extend the plotter with series, axes and annotations of
+//! its own:
 //!
 //!   lollipop_series.rs     `LollipopSeries` (trait `Series`): its own items with a label each, the axis-range
 //!                          contract, the automatic colour, drawing, the legend symbol, the tracker and the hit test

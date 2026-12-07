@@ -58,7 +58,7 @@ pub fn InteractionPage() -> Element {
             model.invalidate_plot(false);
         }
     };
-    let bindings = if desktop() { "desktop preset (the .NET table)" } else { "web bindings (the default)" };
+    let bindings = if desktop() { "desktop preset" } else { "web bindings (the default)" };
     rsx! {
         h1 { id: "page-title", class: "text-2xl font-semibold", "Interaction" }
         div { class: "mt-2 flex flex-wrap items-center gap-3 text-sm",

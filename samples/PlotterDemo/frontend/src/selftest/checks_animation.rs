@@ -1,5 +1,5 @@
 //! Group "animation": the plot animations (`codebrix_plotter::animation`) in a real browser on real canvas clocks -
-//! off, a wheel zoom changes the range within one frame (as before); the eased view passes through intermediate
+//! off, a wheel zoom changes the range within one frame; the eased view passes through intermediate
 //! ranges and ends EXACTLY at the target the same wheel gives without animation; a second notch mid-way ends at the
 //! accumulated target; the plot canvas's own clock idles (0 frames) once the animation is over; on the page's clock
 //! a paused clock holds the state, a seek shows the state machine's range for that time and EXACTLY what playing to

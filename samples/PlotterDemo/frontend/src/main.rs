@@ -31,7 +31,9 @@ const TAILWIND_CSS: Asset = asset!("/assets/generated/tailwind.css");
 const FAVICON: Asset = asset!("/assets/favicon.ico", AssetOptions::builder().with_hash_suffix(false));
 
 fn main() {
-    web::keep_start_query();
+    // Keeps the query the page was opened with (`?only=`, `?bench=`), before the router rewrites the address to its
+    // route and drops the query.
+    codebrix_webplatform::browser::capture_opened_query();
     dioxus::launch(App);
 }
 

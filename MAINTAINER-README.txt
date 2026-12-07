@@ -860,6 +860,13 @@ under Rust/vendoring/; and the test font (tests only, in no package). The
 first-party crate, shipped in the same archive, is this repository's own.
 THIRD-PARTY-NOTICES.txt is updated whenever any of this changes.
 
+FONTS. The package carries no font, and the library uses only fonts that ship
+in a CodeBrix.* NuGet package: the test font is Roboto, taken from the
+CodeBrix.Platform.Fonts.Roboto repository. An application chooses its own
+fonts and carries them itself; the PlotterDemo sample, an application, carries
+Roboto and Open Sans (the fonts of the CodeBrix.Platform.Fonts.Roboto and
+CodeBrix.Platform.Fonts.OpenSans packages), each with its licence file.
+
 
 NOTES
 =====

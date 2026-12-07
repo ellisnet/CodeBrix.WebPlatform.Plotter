@@ -4,7 +4,7 @@
 //! clipboard on a page that has none). `?only=robustness-clipboard` runs the clipboard check alone - it needs no GPU, so
 //! it can be run from an address that is not a secure context, where the browser offers no clipboard.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::Rc;
 
 use codebrix_plotter::browser::PlotLayer;
@@ -191,7 +191,6 @@ async fn gpu_checks(report: &mut Report, mut stage: Stage) {
         "robustness: a canvas made again for the same model keeps its redraw request (an idle canvas still wakes)",
         verdict(mounted && requests == 1 && woke, format!("new canvas drew {mounted}; the model's redraw requests {requests}; woke on invalidate_plot {woke}")),
     );
-    let _ = RefCell::new(());
 }
 
 /// Text for the clipboard on a page whose browser offers none (an insecure address) is refused with a

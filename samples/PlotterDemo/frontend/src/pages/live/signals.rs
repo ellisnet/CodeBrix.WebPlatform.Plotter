@@ -10,7 +10,7 @@
 //!   the points older than the window are moved down over the front (`copy_within` + `truncate`) - no allocation per
 //!   frame, the x values stay sorted, so the plotter's culling finds the visible window by binary search.
 //! - EXPLICIT AXIS LIMITS: the time axis' `minimum` / `maximum` are the window, the voltage axis' come from the
-//!   rescaler - no automatic range is needed, as the .NET library's performance notes advise for streaming data.
+//!   rescaler - no automatic range is worked out from the streaming data at each frame.
 //! - THE RESCALING STRATEGY ([`Rescaler`]): the y range follows the shown channels WITH HYSTERESIS - it grows at once
 //!   when a shown trace leaves it, and shrinks only after the traces have used less than half of it for a whole
 //!   second; otherwise it stays, so the axis does not breathe with every frame. The data's extent comes from small

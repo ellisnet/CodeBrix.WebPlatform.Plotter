@@ -1,8 +1,8 @@
 //! The self-test (`/self-test`): every check of the plotter in a real browser, without a person, one PASS or FAIL
 //! line per check in the page and the console, and a summary in the page's title ("DONE n passed, m failed"), so that
 //! a headless Chrome can run it and its result be read back (`?only=render,interaction` runs only the groups whose
-//! names start with one of these; the groups are render, interaction, custom, station, export, reference, robustness, robustness-clipboard, live, animation
-//! and text).
+//! names start with one of these; the groups, in the order they run, are render, interaction, custom, station, export,
+//! robustness, robustness-clipboard, animation, live, text and reference).
 //!
 //! THE SEAM: the checks drive the plot at the controller/event seam - `PlotLayer::handle_input` with the canvas
 //! host's own `CanvasInput` values (a drag, the wheel, keys, a double-click, a hover), the same path the canvas's
@@ -24,6 +24,7 @@ use std::cell::RefCell;
 
 use codebrix_plotter::browser::{PlotCanvas, PlotLayer};
 use codebrix_plotter::{PlotController, PlotModel, SharedPlotModel};
+use codebrix_webplatform::browser::{opened_query_value, set_title};
 use dioxus::prelude::*;
 
 use crate::fonts::{use_fonts, FontsPending};
@@ -178,7 +179,7 @@ pub fn SelfTest() -> Element {
         let stage = Stage { counter, station };
         let fonts = fonts.clone();
         spawn(async move {
-            let only = web::query_value("only").map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect()).unwrap_or_default();
+            let only = opened_query_value("only").map(|v| v.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect()).unwrap_or_default();
             let mut report = Report { lines, passed: 0, failed: 0, only };
             report.line("START self-test".to_string());
             if let Some(fonts) = &fonts {
@@ -218,7 +219,7 @@ pub fn SelfTest() -> Element {
             counter += 1;
             let summary = format!("DONE {} passed, {} failed", report.passed, report.failed);
             report.line(summary.clone());
-            web::set_title(&summary);
+            set_title(&summary);
         });
     }
     rsx! {

@@ -20,9 +20,8 @@ there is no local package feed (no nuget.config, no folder of local .nupkg
 files and no RestoreAdditionalProjectSources). Set a version only once
 nuget.org serves it; a new build of the package not yet on nuget.org is
 restored as the repository's MAINTAINER-README.txt (THE PACKAGES) describes.
-The platform's version
-(WebPlatformPackageVersion) is named in three project files: the build
-program's, the backend's (PlotterDemo.Api) and the station's
+The platform's version (WebPlatformPackageVersion) is named in three project
+files: the build program's, the backend's (PlotterDemo.Api) and the station's
 (PlotterDemo.Station); keep them equal. When the frontend is generated with a
 new package of the Plotter under the same crate version (codebrix-plotter
 0.1.0), the build program says that cargo compiles the crate again; if a
@@ -155,18 +154,19 @@ CodeBrix.Plotter (the published package) into one 800 x 500 PNG per model by a
 scratch program kept OUTSIDE this repository. Neither the pictures nor the
 catalogue are part of the repository, and nothing in the sample needs them. A
 maintainer keeps them in a folder of the development machine (CATALOGUE.md: the
-models' definitions by id; pictures/<group>/<id>.png: the pictures). On any gallery page, "Choose their folder" takes that pictures/
-folder (the browser reads the files; nothing is sent anywhere) and shows each
-plot's picture beside it for the visit.
+models' definitions by id; pictures/<group>/<id>.png: the pictures). On any
+gallery page, "Choose their folder" takes that pictures/ folder (the browser
+reads the files; nothing is sent anywhere) and shows each plot's picture beside
+it for the visit.
 
 THE SELF-TEST
 =============
 /self-test runs by itself once the fonts are in: one PASS or FAIL line per
 check in the page and the console, and "DONE n passed, m failed" in the page's
 title (?only=render,interaction runs only the groups whose names start with
-one of those; the groups are render, interaction, custom, station, export,
-animation, live, text, reference, robustness and robustness-clipboard; the check that the
-fonts are registered runs every time).
+one of those; the groups, in the order they run, are render, interaction,
+custom, station, export, robustness, robustness-clipboard, animation, live,
+text and reference; the check that the fonts are registered runs every time).
   render       draws every plot of every registered gallery page (a frame
                drawn, no plot error, text and lines in its scene, every text
                handed over as coverage text), one line per catalogue id; then
@@ -263,9 +263,11 @@ Back has somewhere to go), answer the ACTION lines, wait for the title "DONE
                               blend line C a + B (1 - a), and type the verdict
                               into the focused input (Input.insertText): "PASS
                               ..." when each region has at least 100 such pixels
-                              (40 for a part of an element)
-                              all within 3 steps and over half its pixels are
-                              B, else "FAIL ..." (with the numbers). Without an
-                              answer within 20 s the check fails (it says so). Stop the Chrome and the backend you started by their own
-process ids. A browser without WebGPU (Firefox on Linux, for example) shows the
-"WebGPU is not available" message where each plot would be.
+                              (40 for a part of an element), all within 3
+                              steps, and over half its pixels are B, else
+                              "FAIL ..." (with the numbers). Without an
+                              answer within 20 s the check fails (it says so).
+
+Stop the Chrome and the backend you started by their own process ids. A
+browser without WebGPU (Firefox on Linux, for example) shows the "WebGPU is not
+available" message where each plot would be.

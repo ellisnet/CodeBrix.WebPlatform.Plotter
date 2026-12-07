@@ -137,8 +137,8 @@ fn annot_point() -> PlotModel {
     as_in_the_catalogue(m)
 }
 
-/// The catalogue's 32 x 32 picture: pixel (x, y) = rgb(8x, 8y, 128), a black border. (The .NET model encodes it as
-/// a PNG first; here the decoded pixels go in directly.)
+/// The catalogue's 32 x 32 picture: pixel (x, y) = rgb(8x, 8y, 128), a black border. The pixels go into the
+/// annotation directly, with no image file encoded or decoded.
 fn picture() -> Option<PlotterImage> {
     let (w, h) = (32u32, 32u32);
     let mut pixels = Vec::with_capacity((w * h * 4) as usize);

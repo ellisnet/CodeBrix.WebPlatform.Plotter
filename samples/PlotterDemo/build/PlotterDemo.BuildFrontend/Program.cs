@@ -111,6 +111,8 @@ public static class Program
         FrontendDirectory = Path.Combine(root, "frontend"),
         BackendProjectPath = BackendProject(root),
         CrateMode = CrateMode.PlatformCratesOnly,
+        // `serve` builds with the frontend's "devtools" feature (dioxus/devtools: hot reload); no other build does.
+        ServeFeatures = { "devtools" },
         Output = output,
     };
 

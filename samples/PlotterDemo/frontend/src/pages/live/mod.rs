@@ -5,7 +5,7 @@
 //!   a ROLLING TIME WINDOW, the decimator on or off, the newest 1 % of the window or all of it, each channel shown or
 //!   hidden, and the y axis rescaled WITH HYSTERESIS (it grows at once, shrinks after a second of slack);
 //! - the samples are appended IN PLACE to the line series (no allocation per frame) and both axes have EXPLICIT
-//!   limits, as the .NET library's performance notes advise for streaming;
+//!   limits, so no automatic range is worked out from the data at each frame;
 //! - PAUSE stops the canvas clock: the canvas idles while it is paused (`idle_when_paused`), so no frame is drawn
 //!   and no sample appended; pan, zoom and the tracker work on the paused plot (each input draws a frame); Resume
 //!   goes on from the paused time;
@@ -14,8 +14,9 @@
 //!   `performance.now()` ([`engine`]);
 //! - a BENCHMARK button ([`bench`]): frame time against point count, drawn off-screen on the page's GPU.
 //!
-//! The plot is the plotter's `PlotLayer` on a `WebGpuCanvas` of the page's own, between two small timing layers
-//! (`PlotCanvas` keeps its clock to itself, and this page needs the clock running and paused at will).
+//! The plot is the plotter's `PlotLayer` on a `WebGpuCanvas` of the page's own, between two small timing layers, on a
+//! clock the page runs and pauses at will; the element around the canvas hands the layer what `PlotCanvas` would (the
+//! pointer leaving, the context menu, the Back / Forward buttons).
 
 pub mod bench;
 pub mod engine;
@@ -337,7 +338,7 @@ fn rate_label(rate: f64) -> String {
 fn LiveCanvas(handles: LiveHandles, fonts: codebrix_webgpu_animation::text::FontRegistry) -> Element {
     let gpu = use_gpu();
     *handles.gpu.borrow_mut() = Some(gpu.clone());
-    let layers = use_hook(|| {
+    let (layer, layers) = use_hook(|| {
         let engine = handles.engine.clone();
         let model = engine.borrow().model.clone();
         let layer = PlotLayer::interactive(model, fonts.clone(), PlotController::new());
@@ -347,7 +348,7 @@ fn LiveCanvas(handles: LiveHandles, fonts: codebrix_webgpu_animation::text::Font
         layers.push(layer.handle());
         layers.push(RendererHandle::new(Stamp(engine)));
         layer.attach(&layers);
-        layers
+        (layer, layers)
     });
     {
         let engine = handles.engine.clone();
@@ -358,17 +359,31 @@ fn LiveCanvas(handles: LiveHandles, fonts: codebrix_webgpu_animation::text::Font
             }
         });
     }
+    // What PlotCanvas does for its own canvas, done here for the page's: the canvas properties from the layer, and on
+    // the element around the canvas the pointer leaving (the hover tracker hides), the context menu and the Back /
+    // Forward buttons (kept from the browser only while the controller binds those buttons).
+    let settings = layer.canvas_settings();
+    let leave = layer.clone();
+    let menu = layer.clone();
+    let (xdown, xup) = (layer.clone(), layer);
     rsx! {
-        WebGpuCanvas {
-            context: gpu,
-            layers,
-            clock: handles.clock.clone(),
-            clear_color: Some(codebrix_webgpu::wgpu::Color::WHITE),
-            id: CANVAS_ID,
-            label: "Four simulated signals streaming; pause to pan, zoom and track",
-            class: "mt-3 block h-[500px] w-[900px] max-w-full rounded border border-slate-200",
-            suppress_context_menu: false,
-            idle_when_paused: true,
+        div { class: "mt-3 w-[900px] max-w-full",
+            onpointerleave: move |_| leave.pointer_left(),
+            onmousedown: move |event: MouseEvent| xdown.handle_extra_button(&event),
+            onmouseup: move |event: MouseEvent| xup.handle_extra_button(&event),
+            oncontextmenu: move |event: MouseEvent| menu.handle_context_menu(&event),
+            WebGpuCanvas {
+                context: gpu,
+                layers,
+                clock: handles.clock.clone(),
+                clear_color: Some(codebrix_webgpu::wgpu::Color::WHITE),
+                id: CANVAS_ID,
+                label: "Four simulated signals streaming; pause to pan, zoom and track",
+                class: "block h-[500px] w-full rounded border border-slate-200",
+                interactive: settings.interactive,
+                suppress_context_menu: settings.suppress_context_menu,
+                idle_when_paused: settings.idle_when_paused,
+            }
         }
     }
 }

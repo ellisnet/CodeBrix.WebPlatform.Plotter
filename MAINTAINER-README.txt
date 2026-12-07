@@ -157,7 +157,8 @@ BUILDING
     dotnet build   CodeBrix.WebPlatform.Plotter.slnx
     dotnet build   --configuration Release CodeBrix.WebPlatform.Plotter.slnx
 
-A family release that is not on nuget.org is restored from a local folder of
+Every family package the repository pins is published, from nuget.org. A
+family release that is not yet on nuget.org is restored from a local folder of
 its packages, named on the command line (never in the repository):
 
     dotnet build CodeBrix.WebPlatform.Plotter.slnx -p:RestoreAdditionalProjectSources=<folder>
@@ -761,7 +762,7 @@ THE MAINTAINER TOOL; every one with no warning):
   6. dotnet run --project libs/CodeBrix.WebPlatform.Plotter.LibraryChecker (all
      groups);
   7. for a change that shows: the sample built with a new package (THE
-     TEMPORARY PACKAGES), its tests, and its self-test in a browser with WebGPU
+     PACKAGES), its tests, and its self-test in a browser with WebGPU
      (samples/PlotterDemo/MAINTAINER-README.txt) - DONE with 0 failed.
 Raise the crate's `version` in its Cargo.toml when its content changes in a
 package that ships.
@@ -781,18 +782,24 @@ series/tests_large_data.rs check that the fast paths (linear axes, sorted x) giv
 draw calls and ranges of the general ones.
 
 
-THE TEMPORARY PACKAGES (before the family is published)
-=======================================================
-While a family package this repository pins (the platform, the WebGpu family)
-is not on nuget.org, its packages are restored from a LOCAL FOLDER of packages
-outside the repository, passed to every restore as
+THE PACKAGES
+============
+Every family package this repository pins (the platform, the WebGpu family)
+and the Plotter package the sample takes are published, from nuget.org only:
+FamilyVersions.props and the sample's project files name published versions,
+and there is no local package feed (no nuget.config, no feed folder and no
+RestoreAdditionalProjectSources in any file of the repository). Set a version
+only once nuget.org serves it.
+A package that is not yet on nuget.org (a new family release, or a new build
+of this package checked through the sample) is restored from a LOCAL FOLDER
+of packages outside the repository, passed to every restore as
 -p:RestoreAdditionalProjectSources=<folder> - never a nuget.config, never a
 feed folder in the repository. FamilyVersions.props then names those
 unpublished versions, and codebrix-plotter's Cargo.toml the crate versions
 their archives carry; keep a list of every such place, and move each to the
 published version (and drop the restore switch) before this package is
 published.
-The sample takes THIS package the same way: build the library in Release, copy
+The sample takes a new build of THIS package the same way: build the library in Release, copy
 the newest .nupkg from src/CodeBrix.WebPlatform.Plotter/bin/Release/ into the
 local folder, set PlotterPackageVersion in the sample's build program to that
 exact version, and (when the crate's version did not change) delete the

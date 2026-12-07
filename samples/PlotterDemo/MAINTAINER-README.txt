@@ -15,12 +15,12 @@ THE PACKAGES
 ============
 The sample takes this repository's package as a PACKAGE, by exact version
 (build/PlotterDemo.BuildFrontend, PlotterPackageVersion), never as a project
-reference into src/. Until the family is published the versions are
-UNPUBLISHED ones from a local folder of packages, passed to every restore:
-
-    -p:RestoreAdditionalProjectSources=<folder of the packages>
-
-(never written into a file of the repository). The platform's version
+reference into src/. The versions are published ones, from nuget.org only:
+there is no local package feed (no nuget.config, no folder of local .nupkg
+files and no RestoreAdditionalProjectSources). Set a version only once
+nuget.org serves it; a new build of the package not yet on nuget.org is
+restored as the repository's MAINTAINER-README.txt (THE PACKAGES) describes.
+The platform's version
 (WebPlatformPackageVersion) is named in three project files: the build
 program's, the backend's (PlotterDemo.Api) and the station's
 (PlotterDemo.Station); keep them equal. When the frontend is generated with a

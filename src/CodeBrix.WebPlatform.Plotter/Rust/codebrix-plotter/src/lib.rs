@@ -31,7 +31,7 @@
 //! [`PlotCommands`], [`PlotController`] (default bindings: a web table; the .NET table is
 //! [`PlotController::with_desktop_bindings`]), manipulators, the [`PlotView`] trait and the
 //! [`SharedPlotModel`] handle - are in [`input`] and [`controller`] and, as in .NET's root
-//! namespace, re-exported at the crate root. The view (`browser`) is the plot layer and, in browser builds, the plot canvas component.
+//! namespace, re-exported at the crate root. The view (`browser`) is the plot layer and the plot canvas component.
 //!
 //! THE C#-TO-RUST RULE (the family's): C# type names are kept; members are snake_case with the
 //! same argument order; C# default arguments are option structs or `..Default::default()`; where
@@ -41,8 +41,9 @@
 //! struct each element holds and dereferences to. A C# `null` string is an empty `String`. NaN
 //! keeps its C# meaning ("automatic" for axis ends and steps, "undefined" for a data point).
 //!
-//! The core is browser-free: everything builds and is tested on the host except the plot canvas
-//! component and the browser calls of `browser` (wasm32 only).
+//! Every module builds and is tested on the host. The core is browser-free; what `browser` asks of
+//! the page (the cursor, the clipboard, downloads, the reduced-motion setting) has no answer outside a
+//! browser, and the plot canvas component draws its waiting state there.
 
 #![warn(missing_docs)]
 

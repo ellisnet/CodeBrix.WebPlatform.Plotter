@@ -196,16 +196,16 @@ folder.
 items. The crate is built with cargo, OFFLINE, against a MATERIALIZED FRONTEND
 (the real-materialize tests do it on every run, TESTING), because it names
 crates that come from other packages' bundles and the platform's patch table:
-codebrix-webgpu-animation, codebrix-webgpu and the platform's types crate, and
-png and time (on every target), and dioxus, web-sys, js-sys, wasm-bindgen and
-wasm-bindgen-futures (wasm32 only), so cargo cannot even RESOLVE it from this
-repository alone. By hand, take a frontend materialized by the FrontendBuilder
-of the Core pin with this package's bundle registered (PlotterCrates.Register()
-from this repository's build, which registers the WebGpu and Animation bundles
-first), so that its platform/vendor holds every crate the Plotter names (the
-crate itself is built from this repository's folder), and point cargo at it on
-the command line, from the repository root (nothing is written into the
-repository but the crate's git-ignored Cargo.lock):
+codebrix-webgpu-animation, codebrix-webgpu and the platform's types crate, png
+and time, and dioxus, web-sys, js-sys, wasm-bindgen and wasm-bindgen-futures,
+so cargo cannot even RESOLVE it from this repository alone. By hand, take a
+frontend materialized by the FrontendBuilder of the Core pin with this
+package's bundle registered (PlotterCrates.Register() from this repository's
+build, which registers the WebGpu and Animation bundles first), so that its
+platform/vendor holds every crate the Plotter names (the crate itself is built
+from this repository's folder), and point cargo at it on the command line,
+from the repository root (nothing is written into the repository but the
+crate's git-ignored Cargo.lock):
 
     F=<that frontend's folder>
     C=(--config "source.crates-io.replace-with=\"v\"" --config "source.v.directory=\"$F/platform/vendor\"" --config "patch.crates-io.codebrix-webplatform-types.path=\"$F/platform/codebrix-webplatform/types\"")
@@ -219,12 +219,14 @@ repository but the crate's git-ignored Cargo.lock):
 report no warning; cargo's manifest lint unused_dependencies counts. A
 frontend's folder only needs materializing again when the crate set, a family
 version or the crate's own dependencies change: the crate's source is read
-from this repository. THE HOST BUILD (cargo test) compiles the crate's
-browser-free core and its rendering module with the Animation and WebGpu
-crates and their host trees, colorous, png and time: only src/browser/ is
-wasm32-only. The Animation crate's text measuring (FontRegistry, measure_text)
-runs on the host; a Materialize test proves it with the test font. A test of
-the crate that needs a font reads tests/CodeBrix.WebPlatform.Plotter.Tests/
+from this repository. THE HOST BUILD (cargo test) compiles the WHOLE crate,
+src/browser/ included, with every dependency (none is for one target only): an
+application whose pages are prepared as HTML when it is built is compiled for
+the machine that prepares them, and a name that is missing there keeps all of
+its pages from being prepared (THE FIRST-PARTY CRATE, OUTSIDE A BROWSER). The
+Animation crate's text measuring (FontRegistry, measure_text) runs on the
+host; a Materialize test proves it with the test font. A test of the crate
+that needs a font reads tests/CodeBrix.WebPlatform.Plotter.Tests/
 Fonts/ by a path relative to CARGO_MANIFEST_DIR at run time and skips when the
 file is not there (a vendored copy of the crate has no repository around it).
 
@@ -274,8 +276,10 @@ at its version; its main.rs is Materialize/frontend-main.rs). The tests check
 the reported bundles, the crates the bundle adds (codebrix-plotter and
 colorous), the vendor folder, `cargo metadata --offline` (one copy of the
 platform's types crate), `cargo check --offline --target
-wasm32-unknown-unknown` of the frontend without a warning from the crate,
-`cargo test --offline` of the crate's own unit tests on the host from the
+wasm32-unknown-unknown` of the frontend without a warning from the crate, the
+same `cargo check` for this machine (what a site with prerendered pages needs:
+frontend-main.rs names PlotCanvas and the browser calls and has no
+target_arch in it), `cargo test --offline` of the crate's own unit tests on the host from the
 materialized vendor folder without a warning, and a small host crate that
 registers the test font in the Animation crate's FontRegistry and measures
 text beside codebrix-plotter. The cargo tests are skipped, with the reason, on
@@ -492,10 +496,36 @@ Rust/codebrix-plotter is written here: Apache-2.0 under the repository's
 LICENSE, publish = false, every dependency at an exact version the package's
 vendored crates or masters carry. Change `version` in its Cargo.toml whenever
 its content changes in a package that ships. It keeps a browser-free core
-(plain Rust, built and tested on the host), a rendering module that builds on
-the host too, and a browser module compiled for wasm32 only. NO FETCHING AND NO
-STORAGE: the crate never talks to the network and keeps no settings; the
-application hands it data and font bytes.
+(plain Rust), a rendering module and a browser module, all three built and
+tested on the host as well as built for wasm32. NO FETCHING AND NO STORAGE:
+the crate never talks to the network and keeps no settings; the application
+hands it data and font bytes.
+
+OUTSIDE A BROWSER. The browser module is ONE CODE for every target: no
+target_arch gate on a module, a public name or a dependency, and no second
+implementation for the host. web-sys, js-sys and wasm-bindgen compile
+everywhere, but a call into them outside a browser panics. What keeps such a
+call from being reached:
+  - PlotCanvas draws a WebGpuBoundary (codebrix-webgpu), whose request is
+    never answered there, so PlotCanvasOnGpu inside it is never made: nothing
+    in it needs a guard. It draws the boundary's waiting state: the `pending`
+    element, or nothing. In the browser the boundary asks only once the
+    application is attached to its page, so both draw the same page.
+  - browser/web.rs window() is the one way to the page's window. It is None
+    outside a browser, and every caller then does what it does in a page
+    without one: offer_download returns its error, a clipboard text is refused
+    and the reason kept, the cursor and the size are not set, the
+    reduced-motion query is absent. console_warn writes nothing there.
+  A new browser call starts from web::window(); a new hook or constructor an
+  application calls while a page is first drawn asks the browser nothing (or
+  waits for codebrix_webplatform_types::attach::attached()). `pending` is taken
+  out of the properties before they go to PlotCanvasOnGpu: an element is equal
+  only to itself, and the canvas would be drawn again with every draw of the
+  page around it. Neither PlotCanvas nor the boundary writes an inline style
+  (a prepared page is read under a Content-Security-Policy that refuses one);
+  the canvas gets its size through its style object, once it is there.
+  The tests: browser/tests_outside_a_browser.rs, with browser/test_page.rs (a
+  page drawn on the host and written as HTML; test code only).
 
 THE RULE OF ITS WRITING: the crate has the names, concepts and observed
 behaviour of the .NET library CodeBrix.Plotter, and NO CODE of it. It is written
@@ -549,11 +579,10 @@ file well before 1500 lines). The modules follow the .NET namespaces:
     animation/       the opt-in plot animation (eased views, data transitions,
                      entrance effects)
     browser/         PlotLayer, its input translation and view, the overlay
-                     looks, export helpers (on every target); PlotCanvas, the
-                     browser calls and downloads (wasm32 only)
+                     looks, export helpers, PlotCanvas, the browser calls
+                     (web.rs) and downloads
 
-Everything but `browser`'s component and browser calls is plain Rust tested on
-the host. Tests are `tests*.rs` files inside the module folder, named in the
+Every module builds on every target and is tested on the host. Tests are `tests*.rs` files inside the module folder, named in the
 folder's mod.rs with `#[cfg(test)] mod tests_x;`.
 
 

@@ -1,4 +1,4 @@
-//! Offering bytes or text to the person as a DOWNLOAD (wasm32 only, through web-sys; no
+//! Offering bytes or text to the person as a DOWNLOAD (through web-sys; no
 //! JavaScript): a `Blob` of the bytes, an object URL for it, and a click on an anchor element with
 //! a `download` name - what the browser's "save" of a link does. The object URL is revoked a
 //! little later (revoking it at once can cancel the download in some browsers).
@@ -6,6 +6,7 @@
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsCast;
 
+use super::web;
 use crate::PlotterError;
 
 /// How long the object URL of a download is kept, in milliseconds.
@@ -19,10 +20,10 @@ fn browser_error(what: &str, error: wasm_bindgen::JsValue) -> PlotterError {
 /// Offers `bytes` as a file named `file_name` with the media type `content_type` (for example
 /// `"image/png"`): the browser saves it, or asks the person where to, as it does for a link. Call
 /// it from a user action (a button's click): browsers may refuse downloads a page starts by itself.
-/// `Err` when the page has no window or document, or the browser refuses a step before the
+/// `Err` when there is no window (outside a browser) or document, or the browser refuses a step before the
 /// download starts (once it has started, the result is `Ok`).
 pub fn offer_download(bytes: &[u8], file_name: &str, content_type: &str) -> Result<(), PlotterError> {
-    let window = web_sys::window().ok_or_else(|| PlotterError::new("cannot offer the download: there is no window"))?;
+    let window = web::window().ok_or_else(|| PlotterError::new("cannot offer the download: there is no window"))?;
     let document = window.document().ok_or_else(|| PlotterError::new("cannot offer the download: there is no document"))?;
     let parts = js_sys::Array::new();
     parts.push(&js_sys::Uint8Array::from(bytes));

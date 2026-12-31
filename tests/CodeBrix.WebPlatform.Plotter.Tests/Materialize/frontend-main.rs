@@ -1,7 +1,9 @@
 //! The test frontend of the real-Materialize tests: it names codebrix-plotter, so that the wasm32
 //! check compiles the crate, its browser part and every crate it names for the browser (the
 //! Animation and WebGpu crates, dioxus, web-sys with the clipboard declarations, colorous, png and
-//! time with its `formatting` feature). It is checked, never run. It names a representative part
+//! time with its `formatting` feature). It is checked for this machine too, as an application is
+//! whose pages are prepared as HTML when it is built: so NOTHING here stands behind a
+//! `target_arch`. It is checked, never run. It names a representative part
 //! of the crate's public API - the model, each axis family (incl. polar and colour axes), one
 //! series of every family (line, bar, statistical, grid, financial), every annotation, a legend,
 //! the controller, the render contexts and exporters, the clipping and tracking helpers for
@@ -21,7 +23,7 @@ use codebrix_plotter::axes::{
     defaults, AngleAxis, AngleAxisFullPlotArea, Axis, AxisPosition, CategoryAxis, CategoryColorAxis, DateTimeAxis, LinearAxis, LinearColorAxis, LogarithmicAxis, LogarithmicColorAxis, MagnitudeAxis,
     MagnitudeAxisFullPlotArea, RangeColorAxis, TimeSpanAxis,
 };
-use codebrix_plotter::browser::{export_png, export_svg, offer_download, offer_text_download, PlotCanvas, PlotCanvasProps, PlotCanvasSettings, PlotLayer};
+use codebrix_plotter::browser::{export_png, export_svg, last_clipboard_error, offer_download, offer_text_download, PlotCanvas, PlotCanvasProps, PlotCanvasSettings, PlotLayer};
 use codebrix_plotter::legends::Legend;
 use codebrix_plotter::rendering::clipping::{dash_period, inflated_clip, ClipBuffers};
 use codebrix_plotter::rendering::{draw_math_text, measure_math_text, CoverageBackground, PngExporter, RecordingRenderContext, RenderContext, SvgExporter, SvgRenderContext, SvgTextMode, TextRendering, WebGpuRenderContext, XkcdRenderingDecorator, XkcdRenderingOptions};
@@ -167,7 +169,7 @@ fn other_families(model: &mut PlotModel) {
     let mut rc = RecordingRenderContext::new();
     let _ = measure_math_text(&mut rc, "x^{2}", None, 12.0, 400.0);
     let _math = draw_math_text;
-    let _browser = (export_svg, export_png, offer_download, offer_text_download);
+    let _browser = (export_svg, export_png, offer_download, offer_text_download, last_clipboard_error);
 }
 
 /// What a Dioxus `#[component]` property needs (`PartialEq + Clone + 'static`): a shared model
@@ -197,6 +199,7 @@ fn main() {
     controller.bind_key_down(codebrix_plotter::PlotterKey::Home, PlotCommands::reset());
     let _view_types: Option<(PlotCanvasProps, PlotLayer)> = None;
     let _text_props = |p: &PlotCanvasProps| p.text_rendering;
+    let _what_stands_there_before_the_canvas = |p: &PlotCanvasProps| p.pending.is_some();
     component_property(&shared);
     let _own_canvas: fn(&PlotLayer) = own_canvas;
     let _component = PlotCanvas;

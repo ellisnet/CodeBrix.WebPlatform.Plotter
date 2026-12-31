@@ -1,5 +1,9 @@
-//! The browser calls of the view (wasm32 only), through web-sys: the canvas element's CSS cursor,
-//! the clipboard, the console.
+//! The browser calls of the view, through web-sys: the page's window, the canvas element's CSS
+//! cursor, the clipboard, the console.
+//!
+//! OUTSIDE A BROWSER (the machine that prepares pages as HTML, a test) there is no page to ask, and
+//! calling into web-sys there panics. So every browser call of the view begins with [`window`], which
+//! has none to give there, and then does what it does in a page that has no window.
 
 use std::cell::RefCell;
 
@@ -12,14 +16,25 @@ thread_local! {
     static CLIPBOARD_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Writes a warning to the browser's console.
+/// The page's window; `None` where there is none, which is everywhere outside a browser.
+pub(crate) fn window() -> Option<web_sys::Window> {
+    if cfg!(target_arch = "wasm32") {
+        web_sys::window()
+    } else {
+        None
+    }
+}
+
+/// Writes a warning to the browser's console (outside a browser: nowhere).
 pub(crate) fn console_warn(message: &str) {
-    web_sys::console::warn_1(&message.into());
+    if cfg!(target_arch = "wasm32") {
+        web_sys::console::warn_1(&message.into());
+    }
 }
 
 /// Sets the CSS cursor of the element with `element_id` (nothing when there is none).
 pub(crate) fn set_element_cursor(element_id: &str, cursor: CursorType) {
-    let element = web_sys::window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id(element_id));
+    let element = window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id(element_id));
     if let Some(element) = element.and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
         let _ = element.style().set_property("cursor", css_cursor(cursor));
     }
@@ -28,7 +43,7 @@ pub(crate) fn set_element_cursor(element_id: &str, cursor: CursorType) {
 /// Gives an element the size of its parent through its style object (no inline style attribute,
 /// so a strict Content-Security-Policy allows it).
 pub(crate) fn fill_parent(element_id: &str) {
-    let element = web_sys::window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id(element_id));
+    let element = window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id(element_id));
     if let Some(element) = element.and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
         let style = element.style();
         let _ = style.set_property("display", "block");
@@ -41,7 +56,7 @@ pub(crate) fn fill_parent(element_id: &str) {
 /// (no user gesture, an insecure page, no permission): the refusal is written to the console and
 /// kept for [`last_clipboard_error`]; nothing else changes.
 pub(crate) fn write_clipboard_text(text: &str) {
-    let Some(window) = web_sys::window() else {
+    let Some(window) = window() else {
         refused("there is no window".to_string());
         return;
     };

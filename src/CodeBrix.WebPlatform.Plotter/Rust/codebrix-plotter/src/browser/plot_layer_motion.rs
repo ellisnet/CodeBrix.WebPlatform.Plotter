@@ -3,6 +3,7 @@
 
 use codebrix_webgpu::CanvasClock;
 
+use super::web;
 use crate::animation::AnimationViewId;
 
 /// What the layer keeps for the animations.
@@ -24,29 +25,20 @@ pub(crate) struct LayerMotion {
     /// The application's own answer to "does the visitor ask for reduced motion" (`None`: the
     /// browser's `prefers-reduced-motion`).
     pub(crate) reduced_motion_override: Option<bool>,
-    #[cfg(target_arch = "wasm32")]
+    /// The browser's media query, once asked for (`Some(None)`: there is none to ask).
     query: Option<Option<web_sys::MediaQueryList>>,
 }
 
 impl LayerMotion {
-    /// True when the visitor asks for reduced motion: the application's override, else (in a
-    /// browser) the `(prefers-reduced-motion: reduce)` media query - asked once, read each time.
+    /// True when the visitor asks for reduced motion: the application's override, else the
+    /// browser's `(prefers-reduced-motion: reduce)` media query - asked once, read each time. False
+    /// where the answer is not known: a browser without the query, and everywhere outside a browser.
     pub(crate) fn prefers_reduced_motion(&mut self) -> bool {
         if let Some(answer) = self.reduced_motion_override {
             return answer;
         }
-        self.browser_prefers_reduced_motion()
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn browser_prefers_reduced_motion(&mut self) -> bool {
-        let query = self.query.get_or_insert_with(|| web_sys::window().and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten()));
+        let query = self.query.get_or_insert_with(|| web::window().and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten()));
         query.as_ref().is_some_and(|q| q.matches())
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn browser_prefers_reduced_motion(&mut self) -> bool {
-        false
     }
 
     /// Runs the driven clock while `animating`, and pauses it again when the animations the

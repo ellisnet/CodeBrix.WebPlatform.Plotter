@@ -27,7 +27,7 @@ pub type TrackerCallback = Rc<dyn Fn(Option<&TrackerHitResult>)>;
 /// Shows a cursor type on the plot's element (the plot canvas maps it to a CSS cursor).
 pub type CursorHandler = Rc<dyn Fn(CursorType)>;
 
-/// Puts text on the clipboard (in a browser build: the browser's clipboard by default).
+/// Puts text on the clipboard (by default the browser's; outside a browser it is refused).
 pub type ClipboardHandler = Rc<dyn Fn(&str)>;
 
 /// What a plot layer has done (no C# counterpart): for a page that wants to know what a plot
@@ -466,7 +466,7 @@ impl PlotLayer {
         self.inner.borrow_mut().on_cursor = handler;
     }
 
-    /// Where clipboard text goes (in a browser build the browser's clipboard by default).
+    /// Where clipboard text goes (by default the browser's clipboard).
     pub fn set_clipboard_handler(&self, handler: Option<ClipboardHandler>) {
         self.inner.borrow_mut().on_clipboard = handler;
     }
@@ -982,20 +982,10 @@ impl CanvasRenderer for PlotLayer {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
 fn default_clipboard_handler() -> Option<ClipboardHandler> {
     Some(Rc::new(super::web::write_clipboard_text))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn default_clipboard_handler() -> Option<ClipboardHandler> {
-    None
-}
-
-#[cfg(target_arch = "wasm32")]
 fn report_overlay_error(message: &str) {
     super::web::console_warn(&format!("plot overlay: {message}"));
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-fn report_overlay_error(_message: &str) {}

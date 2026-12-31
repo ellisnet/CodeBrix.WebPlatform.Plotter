@@ -61,7 +61,6 @@ impl PlotLayer {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
 impl PlotLayer {
     /// For the `oncontextmenu` of the element around an application's own canvas: keeps the
     /// browser's context menu away while the controller binds the right button (decided at each

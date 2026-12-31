@@ -37,10 +37,11 @@ finds the same types, members and behaviour, in Rust form - see C# TO RUST, SIDE
     codebrix-webgpu canvas host: several plots on one canvas, or a plot beside other layers).
 
 The crate has three parts: a BROWSER-FREE CORE (everything but the drawing on the GPU and the
-browser calls: plain Rust, built and tested on the host); `rendering` (the WebGPU render context,
-the PNG and SVG output; builds on the host too); and `browser` (the layer and its input
-translation build on the host; the PlotCanvas component and the browser calls - cursor,
-clipboard, downloads - are compiled for wasm32 only).
+browser calls: plain Rust); `rendering` (the WebGPU render context, the PNG and SVG output); and
+`browser` (the layer and its input translation, the PlotCanvas component and the browser calls -
+cursor, clipboard, downloads). All of it compiles for the browser and for the machine that builds
+the application; outside a browser the component draws its waiting state and the browser calls
+answer that there is no window (BROWSER SPECIFICS, prerendered pages).
 
 What the package carries:
   - codebrix-plotter, the first-party crate of the repository, in vendored form;
@@ -137,8 +138,8 @@ The frontend's Rust source (the crate's modules follow the .NET namespaces):
                                                  //   manipulators, PlotView, SharedPlotModel
     use codebrix_plotter::animation::{...};      // PlotAnimationOptions, AnimationCurve, EntranceOptions,
                                                  //   EasingKind, AnimationViewId (opt-in plot animation)
-    use codebrix_plotter::browser::{...};        // PlotCanvas (wasm32), PlotLayer, export_png, export_svg,
-                                                 //   offer_download (wasm32), the tracker looks,
+    use codebrix_plotter::browser::{...};        // PlotCanvas, PlotLayer, export_png, export_svg,
+                                                 //   offer_download, the tracker looks,
                                                  //   PlotCanvasSettings (a canvas of your own)
 
 The font registry is the WebGpu.Animation package's: `codebrix_webgpu_animation::text::FontRegistry`
@@ -380,9 +381,8 @@ frame is drawn only when something changed. To change the data:
 ================================================================================
 THE CRATE codebrix-plotter: API REFERENCE BY AREA
 ================================================================================
-The crate's own doc comments are the full reference (`cargo doc` in a materialized frontend; add
-`--target wasm32-unknown-unknown` to include PlotCanvas): every public item says its C# name and
-its default, `(C# Foo, default 3)`. This section is the map, with what an agent needs to write
+The crate's own doc comments are the full reference (`cargo doc` in a materialized frontend):
+every public item says its C# name and its default, `(C# Foo, default 3)`. This section is the map, with what an agent needs to write
 correct code first time.
 
 
@@ -1375,7 +1375,7 @@ Its measure_text must measure what its draw_text draws: every layout decision is
 
 THE VIEW: PlotCanvas, PlotLayer, SharedPlotModel
 ================================================
-`codebrix_plotter::browser` (the component in browser builds) and SharedPlotModel at the root.
+`codebrix_plotter::browser` and SharedPlotModel at the root.
 
 SharedPlotModel (C#'s model / IPlotView pair) - the one model a view and the application both
 hold: a cheap handle (clones are the SAME model) around a RefCell<PlotModel>.
@@ -1424,7 +1424,7 @@ by value. invalidate_plot never borrows, so it may be called from anywhere.
     });
     shared.invalidate_plot(false);
 
-PlotCanvas (wasm32) - THE COMPONENT: a WebGpuCanvas with one PlotLayer, a controller and the input
+PlotCanvas - THE COMPONENT: a WebGpuCanvas with one PlotLayer, a controller and the input
 wiring, inside its own WebGpuBoundary (no WebGPU: the family's "WebGPU is not available" message).
 Its properties (PlotCanvasProps):
     model: SharedPlotModel        required; a different handle replaces the shown model
@@ -1448,6 +1448,9 @@ Its properties (PlotCanvasProps):
     class                         THE SIZE: the classes of the element around the canvas (the
                                   canvas fills it)
     id, label (the accessible name, default "Plot": say what it shows), unavailable_class
+    pending: Option<Element>      what stands in the plot's place while the browser has not answered
+                                  whether it has WebGPU (default: nothing). For a page that is
+                                  prepared as HTML: BROWSER SPECIFICS, prerendered pages
 `fonts`, `controller`, `display_only`, `layer`, `layers_below`, `layers_above` and `clock` are
 taken at the FIRST render. The canvas IDLES:
 its clock stays paused and a frame is drawn only when something changed (an invalidation, a
@@ -1572,7 +1575,7 @@ package behind it - give the canvas `transparent: true` and order the layers in 
   A canvas of your own gets what PlotCanvas does through small helpers on the layer:
   layer.canvas_settings() -> PlotCanvasSettings { interactive, suppress_context_menu,
   idle_when_paused } (the WebGpuCanvas properties PlotCanvas would set - taken once by the canvas
-  host), and, on the element around the canvas (wasm32): `oncontextmenu: move |e|
+  host), and, on the element around the canvas: `oncontextmenu: move |e|
   layer.handle_context_menu(&e)` (the browser keeps its menu unless the controller binds the right
   button, decided per right-click - then give the canvas `suppress_context_menu: false`, as above)
   and `onmousedown` / `onmouseup: move |e| layer.handle_extra_button(&e)` (Back / Forward kept from
@@ -1781,6 +1784,41 @@ THE BROWSER SPECIFICS (what the plot layer and PlotCanvas do in a page):
     tracker hides when the pointer leaves the plot area (and when set_model / set_controller hide
     it - the callback is told None then too), and every shown tracker looks again after the plot
     changed (data, a pan, a zoom).
+  - PRERENDERED PAGES (the platform's PreRender; its AGENT-README, PRERENDERED PAGES). The machine
+    that draws such pages compiles the whole application for itself, and everything of this crate
+    exists there: name PlotCanvas and the browser calls as always, with no
+    #[cfg(target_arch = "wasm32")] and no stand-in. In the page's HTML, and in the browser until the
+    application is attached to it, a PlotCanvas draws its WAITING STATE: the `pending` element, or
+    nothing (not its sized element, and no "not available" message). Then the canvas appears;
+    nothing of the plot is laid out, drawn or asked of the browser before that. SAY WHAT THE PLOT
+    SHOWS in `pending` - its caption is the natural text, a canvas has none to read - and give it the
+    canvas's size, so that the page does not move:
+
+        PlotCanvas {
+            model: model.clone(),
+            fonts,
+            label: "Temperature over the last hour",
+            class: "h-96 w-full",
+            unavailable_class: "h-96 w-full",
+            pending: rsx! {
+                div { class: "h-96 w-full",
+                    p { "Temperature over the last hour: between 18 and 21 degrees, rising since noon." }
+                    WebGpuPending {}                    // codebrix_webgpu: the standard text
+                }
+            },
+        }
+
+    (WebGpuPending may stand once in a page, it has an id: with several plots, give the others the
+    caption alone.) Words or a table of numbers that are to STAY belong beside the PlotCanvas.
+    OUTSIDE A BROWSER (that machine, a test of your own): SharedPlotModel, PlotModel, PlotLayer,
+    PlotController, FontRegistry and CanvasClock are made and work as in a browser, so a hook may make
+    them in the first draw; offer_download and offer_text_download return an error ("there is no
+    window"); a text for the clipboard is refused, and last_clipboard_error() says so;
+    handle_context_menu and handle_extra_button decide by the bindings and reach no browser; the
+    reduced-motion setting is not known, which counts as not asked for.
+    Fetch the fonts only after codebrix_webplatform::browser::attached().await: the attach waits for
+    files that are being fetched. A page that is only the plot and has no caption worth finding: mark
+    its route #[pre_render(off)].
 
 
 TRACKER, HIT-TESTING AND SELECTION
@@ -1873,7 +1911,7 @@ page's GpuContext (`use_gpu()` inside a WebGpuBoundary) and a FontTextMeasurer:
 FROM A PLOT LAYER (browser): export_svg(&layer, &exporter) -> Result<String> and
 export_png(&layer, &gpu, &measurer, &exporter).await -> Result<Vec<u8>> draw the layer's model
 at the exporter's size (0 = the layer's rectangle) and invalidate it afterwards so that the layer
-lays it out at its own size again. DOWNLOADS (wasm32): offer_download(&bytes, file_name,
+lays it out at its own size again. DOWNLOADS: offer_download(&bytes, file_name,
 content_type) and offer_text_download(&text, file_name, content_type) hand the browser a file to
 save. To send the bytes to the backend instead, post them with the platform's generated client as
 any upload.
@@ -3277,6 +3315,7 @@ QUICK REFERENCE CARD
     PlotController::with_desktop_bindings()   // the .NET table
     controller.bind_mouse_down(PlotterMouseButton::Left, PlotCommands::snap_track());
     PlotCanvas { .., controller, leave_wheel_to_page: true, on_tracker: move |hit| .. }
+    PlotCanvas { .., pending: rsx! { p { "what the plot shows" } WebGpuPending {} } }   // a prerendered page
 
     // Query:
     model.get_last_plot_error();  model.plot_area();  model.hit_test_first(&HitTestArguments::new(p, 10.0));

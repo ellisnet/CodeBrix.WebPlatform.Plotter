@@ -75,6 +75,14 @@ pub struct PlotCanvasProps {
     /// The classes of the "WebGPU is not available" message.
     #[props(default)]
     pub unavailable_class: String,
+    /// What stands in the plot's place while the browser has not answered whether it has WebGPU
+    /// (the `pending` of the `WebGpuBoundary` around the canvas). Default: nothing. For a page that is
+    /// prepared as HTML when the application is built: this is what a search engine reads there, so
+    /// say what the plot shows - its caption - beside the standard text `WebGpuPending`. It gives way
+    /// to the canvas, or to the "WebGPU is not available" message. Give it the plot's size when the
+    /// page must not move then.
+    #[props(default)]
+    pub pending: Option<Element>,
     /// The canvas clock, when the APPLICATION wants to control it (pause, seek, speed - a page that
     /// shows the plot's animations in slow motion or stepped). Taken at the first render. `None`
     /// (the default): the plot canvas has a clock of its own, kept paused while nothing animates
@@ -113,6 +121,7 @@ impl PartialEq for PlotCanvasProps {
             && self.id == other.id
             && self.label == other.label
             && self.unavailable_class == other.unavailable_class
+            && self.pending == other.pending
             && self.clock == other.clock
             && self.text_rendering == other.text_rendering
     }
@@ -125,6 +134,21 @@ impl PartialEq for PlotCanvasProps {
 /// ```ignore
 /// let model = use_hook(|| SharedPlotModel::new(build_my_model()));
 /// rsx! { PlotCanvas { model: model.clone(), fonts: fonts.clone(), class: "h-96 w-full" } }
+/// ```
+///
+/// On a page that is prepared as HTML when the application is built, and until the application is
+/// attached to that page in the browser, the component draws its `pending` element, or nothing; the
+/// canvas is made once the browser has answered. The same holds in a native program, a unit test for
+/// example, where nobody answers:
+///
+/// ```ignore
+/// PlotCanvas {
+///     model: model.clone(), fonts: fonts.clone(), class: "h-96 w-full",
+///     pending: rsx! {
+///         p { "Temperature over the last hour: from 18 to 21 degrees, rising." }
+///         WebGpuPending {}
+///     },
+/// }
 /// ```
 ///
 /// - The canvas idles: its clock stays paused, and a frame is drawn only when something changed
@@ -143,17 +167,22 @@ impl PartialEq for PlotCanvasProps {
 ///   (and with `leave_wheel_to_page` without Ctrl) the page scrolls. Keys act while the canvas has
 ///   the focus (it takes it when pressed); the keys the controller binds are kept from the page.
 #[allow(non_snake_case)]
-pub fn PlotCanvas(props: PlotCanvasProps) -> Element {
+pub fn PlotCanvas(mut props: PlotCanvasProps) -> Element {
     let unavailable_class = props.unavailable_class.clone();
+    // Taken out for the boundary: an element is equal to nothing but itself, so with it in the properties the canvas
+    // inside would be drawn again whenever the page around the plot is.
+    let pending = props.pending.take();
     rsx! {
         WebGpuBoundary {
+            pending,
             fallback: move |reason: GpuUnavailable| rsx! { WebGpuUnavailable { reason, class: unavailable_class.clone() } },
             PlotCanvasOnGpu { canvas: props.clone() }
         }
     }
 }
 
-/// The canvas, made inside the boundary (where the page's GPU context is).
+/// The canvas, made inside the boundary (where the page's GPU context is): never outside a browser,
+/// and in one not before the application is attached to its page.
 #[component]
 fn PlotCanvasOnGpu(canvas: PlotCanvasProps) -> Element {
     let props = canvas;

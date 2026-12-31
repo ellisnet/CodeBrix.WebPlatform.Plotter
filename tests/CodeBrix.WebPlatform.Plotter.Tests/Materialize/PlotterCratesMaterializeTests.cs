@@ -17,8 +17,8 @@ namespace CodeBrix.WebPlatform.Plotter.Tests.Materialize;
 /// Animation packages (from their packages) and the real Plotter archive (from this repository's
 /// project). The Materialize itself happens once, in
 /// <see cref="MaterializedFrontend"/>; these tests read what it wrote and reported, and build the
-/// crate with cargo OFFLINE: the test frontend (which uses the browser part) for wasm32, and the
-/// crate's own unit tests on the host. The cargo tests are skipped on a machine without cargo or
+/// crate with cargo OFFLINE: the test frontend (which uses the browser part) for wasm32 and for this
+/// machine, and the crate's own unit tests on the host. The cargo tests are skipped on a machine without cargo or
 /// without the wasm32 target; none needs the network, dx, a browser or a container.
 /// </summary>
 [Collection(MaterializeCollection.Name)]
@@ -107,6 +107,23 @@ public class PlotterCratesMaterializeTests
     }
 
     [Fact]
+    public async Task cargo_check_compiles_the_same_frontend_for_this_machine_as_a_site_with_prerendered_pages_is_offline_without_a_warning()
+    {
+        //Arrange
+        Assert.SkipUnless(Cargo.IsAvailable, "cargo is not installed (not on PATH): this test runs `cargo check --offline` on the materialized frontend.");
+
+        //Act
+        var run = await Cargo.RunAsync(_frontend.FrontendDirectory, Path.Combine(_frontend.Folder, "cargo-target"),
+            new[] { "check", "--offline" }, TestContext.Current.CancellationToken);
+
+        //Assert
+        run.ExitCode.Should().Be(0, "an application names the plot canvas and the browser calls without a guard, and " + run.Errors);
+        run.Errors.Should().Contain("plotter-test-frontend v0.1.0");
+        run.Errors.Should().NotContain("warning: `" + PlotterCrates.CrateName + "`", "the first-party crate compiles without a warning");
+        run.Errors.Should().NotContain("src/main.rs", "the frontend that uses the crate's API compiles without a warning");
+    }
+
+    [Fact]
     public async Task cargo_test_runs_the_crates_unit_tests_on_the_host_offline_from_the_vendor_folder_without_a_warning()
     {
         //Arrange
@@ -124,7 +141,7 @@ public class PlotterCratesMaterializeTests
             File.Copy(file, Path.Combine(crate, relative));
         }
 
-        // The crate names the platform's browser-free types crate (for wasm32) by version; as in a frontend, it
+        // The crate names the platform's browser-free types crate by version; as in a frontend, it
         // resolves to the materialized frontend's own copy of it.
         var configuration = "[source.crates-io]\nreplace-with = \"vendored\"\n\n[source.vendored]\ndirectory = \"" + Vendor.Replace('\\', '/') + "\"\n\n[net]\noffline = true\n"
             + "\n[patch.crates-io]\n" + SharedRustCrate.TypesCrateName + " = { path = \"" + TypesCrateFolder.Replace('\\', '/') + "\" }\n";
